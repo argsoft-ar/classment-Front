@@ -100,3 +100,22 @@ body {
 #root {
   min-height: 100vh;
 }
+
+@page {
+  size: A4 portrait;
+  margin: 14mm 14mm 16mm 14mm;
+}
+
+@media print {
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-text-primary);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* When a PrintPreviewModal portal is open, print only the A4 sheet and hide the app shell. */
+  body.classment-print-active > #root {
+    display: none !important;
+  }
+}

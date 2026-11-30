@@ -203,6 +203,7 @@ export function useOfferingGrades(offeringId: string) {
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [statusFilter, setStatusFilter] = useState<ActaStatusFilter>("ALL");
   const [isSaving, setIsSaving] = useState(false);
+  const [isPrintOpen, setIsPrintOpen] = useState(false);
 
   const offering = data?.offering;
   const enrollments = data?.enrollments ?? [];
@@ -434,6 +435,12 @@ export function useOfferingGrades(offeringId: string) {
     subtitle: offering ? buildSubtitle(offering) : undefined,
     rulesBanner: offering && config ? buildRulesBanner(offering, config, canRectify) : null,
     hasOffering: Boolean(offering),
+    offering,
+    persistedEnrollments: enrollments,
+    institution: config,
+    isPrintOpen,
+    openPrint: () => setIsPrintOpen(true),
+    closePrint: () => setIsPrintOpen(false),
     summaryItems,
     filterGroups,
     rows,

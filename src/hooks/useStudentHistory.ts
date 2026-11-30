@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useAsyncData } from "./useAsyncData";
 import { useNotify } from "./useNotify";
 import { academicRecordsService } from "../services/academic-records.service";
+import { institutionService } from "../services/institution.service";
 import { getErrorMessage } from "../utils/error.utils";
 import { GRID_ORIGIN_OPTIONS } from "../utils/labels.utils";
 import {
@@ -36,14 +37,22 @@ function isGridOrigin(value: string): value is GridOrigin {
 
 export function useStudentHistory(studentId: string) {
   const notify = useNotify();
-  const loader = useCallback(() => academicRecordsService.getByStudent(studentId), [studentId]);
+  const loader = useCallback(async () => {
+    const [progress, institution] = await Promise.all([
+      academicRecordsService.getByStudent(studentId),
+      institutionService.getConfig(),
+    ]);
+    return { progress, institution };
+  }, [studentId]);
   const { data, isLoading, error, setData } = useAsyncData(loader);
   const [edits, setEdits] = useState<Record<string, ProgressStatus>>({});
   const [origin, setOrigin] = useState<GridOrigin>("CARGA_INICIAL");
   const [yearFilter, setYearFilter] = useState<string>("ALL");
   const [isSaving, setIsSaving] = useState(false);
+  const [isPrintOpen, setIsPrintOpen] = useState(false);
 
-  const career = data?.careers[0] ?? null;
+  const progress = data?.progress;
+  const career = progress?.careers[0] ?? null;
   const years = career?.years ?? [];
   const visibleYears =
     yearFilter === "ALL" ? years : years.filter((y) => String(y.yearLevel) === yearFilter);
@@ -82,7 +91,7 @@ export function useStudentHistory(studentId: string) {
     setIsSaving(true);
     try {
       const updated = await academicRecordsService.bulkUpsert(studentId, { records });
-      setData(updated);
+      if (data) setData({ ...data, progress: updated });
       setEdits({});
       notify(
         `Historial guardado: ${records.length} ${records.length === 1 ? "materia actualizada" : "materias actualizadas"}`,
@@ -95,7 +104,7 @@ export function useStudentHistory(studentId: string) {
     }
   };
 
-  const student = data?.student;
+  const student = progress?.student;
   const modifiedIds = new Set(Object.keys(edits));
 
   return {
@@ -106,6 +115,11 @@ export function useStudentHistory(studentId: string) {
       ? `${career.careerName} · Cohorte ${career.cohortYear} · DNI ${student?.dni ?? ""}`
       : "",
     hasCareer: career !== null,
+    progress,
+    institution: data?.institution,
+    isPrintOpen,
+    openPrint: () => setIsPrintOpen(true),
+    closePrint: () => setIsPrintOpen(false),
     summaryItems: career ? buildProgressItems(career.summary) : [],
     filterGroups: buildYearFilterGroups(years, yearFilter, setYearFilter),
     groups: career ? toStatusGroups(visibleYears, edits, modifiedIds) : [],

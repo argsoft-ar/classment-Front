@@ -10,6 +10,15 @@ export interface IOfferingTeacher {
   email?: string;
 }
 
+export interface IOfferingSubjectStudyPlan {
+  code: string;
+  year?: number;
+  career: {
+    id: string;
+    name: string;
+  };
+}
+
 /** GET /offerings (admin: all; Docente: only assigned) */
 export interface IOffering {
   id: string;
@@ -21,7 +30,13 @@ export interface IOffering {
   createdAt: string;
   updatedAt: string;
   period: IEnrollmentPeriod;
-  subject: { id: string; name: string; yearLevel: number; studyPlanId: string };
+  subject: {
+    id: string;
+    name: string;
+    yearLevel: number;
+    studyPlanId: string;
+    studyPlan?: IOfferingSubjectStudyPlan;
+  };
   teacher: IOfferingTeacher | null;
   _count: { enrollments: number };
   closedEnrollmentsCount?: number;

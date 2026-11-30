@@ -1,4 +1,5 @@
 import { useNavigate, useParams } from "react-router-dom";
+import { Printer } from "lucide-react";
 import { Header } from "../../components/Header/Header";
 import { Breadcrumbs } from "../../components/Breadcrumbs/Breadcrumbs";
 import { Stack } from "../../components/Stack/Stack";
@@ -9,10 +10,11 @@ import { ProgressSummary } from "../../components/ProgressSummary/ProgressSummar
 import { PageSection } from "../../components/PageSection/PageSection";
 import { FilterBar } from "../../components/FilterBar/FilterBar";
 import { GradeSheet } from "../../components/GradeSheet/GradeSheet";
-import { Button } from "../../components/Button/Button";
 import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
 import { StickyActionBar } from "../../components/StickyActionBar/StickyActionBar";
 import { ConfirmModal } from "../../components/ConfirmModal/ConfirmModal";
+import { PrintPreviewModal } from "../../components/PrintPreviewModal/PrintPreviewModal";
+import { OfferingActaDocument } from "../../components/PrintDocuments/OfferingActaDocument";
 import { useOfferingGrades } from "../../hooks/useOfferingGrades";
 
 export function OfferingGradesPage() {
@@ -46,11 +48,28 @@ export function OfferingGradesPage() {
         title={acta.title}
         subtitle={acta.subtitle}
         actions={
-          <Button
-            label="Volver"
-            variant="secondary"
-            size="sm"
-            onClick={() => navigate(acta.backPath)}
+          <ButtonGroup
+            align="end"
+            nowrap
+            actions={[
+              ...(acta.hasOffering
+                ? [
+                    {
+                      label: "Imprimir acta",
+                      icon: Printer,
+                      variant: "secondary" as const,
+                      size: "sm" as const,
+                      onClick: acta.openPrint,
+                    },
+                  ]
+                : []),
+              {
+                label: "Volver",
+                variant: "secondary" as const,
+                size: "sm" as const,
+                onClick: () => navigate(acta.backPath),
+              },
+            ]}
           />
         }
       />
@@ -107,6 +126,28 @@ export function OfferingGradesPage() {
       )}
 
       <ConfirmModal {...acta.confirmModal} />
+      <PrintPreviewModal
+        isOpen={acta.isPrintOpen && Boolean(acta.offering)}
+        title={
+          acta.offering?.period.type === "FINAL"
+            ? "Vista previa — Acta de Examen Final"
+            : "Vista previa — Planilla de Cursada"
+        }
+        notice={
+          acta.changedCount > 0
+            ? "Tenés cambios sin guardar en la planilla. El documento refleja las calificaciones ya guardadas."
+            : null
+        }
+        onClose={acta.closePrint}
+      >
+        {acta.offering && (
+          <OfferingActaDocument
+            offering={acta.offering}
+            enrollments={acta.persistedEnrollments}
+            institution={acta.institution}
+          />
+        )}
+      </PrintPreviewModal>
     </Stack>
   );
 }

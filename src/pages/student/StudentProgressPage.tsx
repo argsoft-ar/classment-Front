@@ -1,3 +1,4 @@
+import { Printer } from "lucide-react";
 import { Header } from "../../components/Header/Header";
 import { Stack } from "../../components/Stack/Stack";
 import { Callout } from "../../components/Callout/Callout";
@@ -7,7 +8,9 @@ import { FilterBar } from "../../components/FilterBar/FilterBar";
 import { PageSection } from "../../components/PageSection/PageSection";
 import { ProgressSummary } from "../../components/ProgressSummary/ProgressSummary";
 import { SubjectStatusGrid } from "../../components/SubjectStatusGrid/SubjectStatusGrid";
-import { Button } from "../../components/Button/Button";
+import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
+import { PrintPreviewModal } from "../../components/PrintPreviewModal/PrintPreviewModal";
+import { AcademicStatusDocument } from "../../components/PrintDocuments/AcademicStatusDocument";
 import { useMyProgress } from "../../hooks/useMyProgress";
 
 export function StudentProgressPage() {
@@ -20,7 +23,22 @@ export function StudentProgressPage() {
         subtitle={progress.subtitle}
         actions={
           progress.hasCareer ? (
-            <Button label="Ir a inscripciones" onClick={progress.goToEnrollment} />
+            <ButtonGroup
+              align="end"
+              nowrap
+              actions={[
+                {
+                  label: "Imprimir constancia",
+                  icon: Printer,
+                  variant: "secondary",
+                  onClick: progress.openPrint,
+                },
+                {
+                  label: "Ir a inscripciones",
+                  onClick: progress.goToEnrollment,
+                },
+              ]}
+            />
           ) : undefined
         }
       />
@@ -42,6 +60,19 @@ export function StudentProgressPage() {
           </PageSection>
         </Stack>
       )}
+
+      <PrintPreviewModal
+        isOpen={progress.isPrintOpen && Boolean(progress.progress)}
+        title="Vista previa — Constancia de Estado Académico"
+        onClose={progress.closePrint}
+      >
+        {progress.progress && (
+          <AcademicStatusDocument
+            progress={progress.progress}
+            institution={progress.institution}
+          />
+        )}
+      </PrintPreviewModal>
     </Stack>
   );
 }

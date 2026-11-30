@@ -1,0 +1,93 @@
+.bodyLocked {
+  overflow: hidden;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-overlay);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-6);
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.toolbarTitle {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.toolbarActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.noticeWrap {
+  padding: var(--space-3) var(--space-6) 0;
+  max-width: 210mm;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.sheetContainer {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-6) var(--space-4) var(--space-8);
+}
+
+.sheet {
+  width: 100%;
+  max-width: 210mm;
+  min-height: 260mm;
+  margin: 0 auto;
+  padding: var(--space-8);
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xl);
+}
+
+@media print {
+  .bodyLocked {
+    overflow: visible;
+  }
+
+  .overlay {
+    position: static;
+    display: block;
+    background: transparent;
+  }
+
+  .toolbar,
+  .noticeWrap {
+    display: none !important;
+  }
+
+  .sheetContainer {
+    overflow: visible;
+    padding: 0;
+  }
+
+  .sheet {
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}

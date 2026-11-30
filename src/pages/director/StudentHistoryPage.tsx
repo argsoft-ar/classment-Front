@@ -1,4 +1,5 @@
 import { useParams } from "react-router-dom";
+import { Printer } from "lucide-react";
 import { Header } from "../../components/Header/Header";
 import { Breadcrumbs } from "../../components/Breadcrumbs/Breadcrumbs";
 import { Stack } from "../../components/Stack/Stack";
@@ -10,8 +11,11 @@ import { PageSection } from "../../components/PageSection/PageSection";
 import { ProgressSummary } from "../../components/ProgressSummary/ProgressSummary";
 import { SubjectStatusGrid } from "../../components/SubjectStatusGrid/SubjectStatusGrid";
 import { Select } from "../../components/Select/Select";
+import { Button } from "../../components/Button/Button";
 import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
 import { StickyActionBar } from "../../components/StickyActionBar/StickyActionBar";
+import { PrintPreviewModal } from "../../components/PrintPreviewModal/PrintPreviewModal";
+import { AcademicStatusDocument } from "../../components/PrintDocuments/AcademicStatusDocument";
 import { useStudentHistory } from "../../hooks/useStudentHistory";
 import { ROUTES } from "../../config/navigation.config";
 
@@ -45,7 +49,21 @@ export function StudentHistoryPage() {
           { label: "Historial (Día Cero)" },
         ]}
       />
-      <Header title={history.title} subtitle={history.subtitle} />
+      <Header
+        title={history.title}
+        subtitle={history.subtitle}
+        actions={
+          history.hasCareer ? (
+            <Button
+              label="Imprimir constancia"
+              icon={Printer}
+              variant="secondary"
+              size="sm"
+              onClick={history.openPrint}
+            />
+          ) : undefined
+        }
+      />
       {history.error && <Callout variant="danger" message={history.error} />}
 
       {history.isLoading ? (
@@ -94,6 +112,24 @@ export function StudentHistoryPage() {
           />
         </Stack>
       )}
+
+      <PrintPreviewModal
+        isOpen={history.isPrintOpen && Boolean(history.progress)}
+        title="Vista previa — Constancia de Estado Académico"
+        notice={
+          history.changedCount > 0
+            ? "Tenés cambios sin guardar en la grilla. La constancia refleja el historial ya guardado."
+            : null
+        }
+        onClose={history.closePrint}
+      >
+        {history.progress && (
+          <AcademicStatusDocument
+            progress={history.progress}
+            institution={history.institution}
+          />
+        )}
+      </PrintPreviewModal>
     </Stack>
   );
 }

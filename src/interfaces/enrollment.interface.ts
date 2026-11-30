@@ -1,5 +1,9 @@
 import type { IEnrollmentPeriod } from "./enrollment-period.interface";
-import type { EnrollmentModality, IOfferingTeacher } from "./offering.interface";
+import type {
+  EnrollmentModality,
+  IOfferingSubjectStudyPlan,
+  IOfferingTeacher,
+} from "./offering.interface";
 
 export type EnrollmentStatus = "ACTIVA" | "BAJA" | "CERRADA";
 export type EnrollmentResult = "REGULARIZADA" | "APROBADA" | "DESAPROBADA" | "AUSENTE";
@@ -21,7 +25,12 @@ export interface IEnrollment {
     examDate: string | null;
     maxCapacity: number | null;
     period: IEnrollmentPeriod;
-    subject: { id: string; name: string; yearLevel: number };
+    subject: {
+      id: string;
+      name: string;
+      yearLevel: number;
+      studyPlan?: IOfferingSubjectStudyPlan;
+    };
     teacher: IOfferingTeacher | null;
   };
 }

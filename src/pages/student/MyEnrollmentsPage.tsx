@@ -1,49 +1,89 @@
+import { Printer } from "lucide-react";
 import { Header } from "../../components/Header/Header";
 import { Stack } from "../../components/Stack/Stack";
 import { Callout } from "../../components/Callout/Callout";
 import { FilterBar } from "../../components/FilterBar/FilterBar";
 import { Table, type TableColumn } from "../../components/Table/Table";
 import { StatusBadge } from "../../components/StatusBadge/StatusBadge";
-import { Button } from "../../components/Button/Button";
+import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
 import { ConfirmModal } from "../../components/ConfirmModal/ConfirmModal";
+import { PrintPreviewModal } from "../../components/PrintPreviewModal/PrintPreviewModal";
+import { EnrollmentReceiptDocument } from "../../components/PrintDocuments/EnrollmentReceiptDocument";
 import { useMyEnrollments } from "../../hooks/useMyEnrollments";
 import { formatDateTime } from "../../utils/date.utils";
 import { MODALITY_LABELS, PERIOD_TYPE_LABELS, formatGrade } from "../../utils/labels.utils";
 import type { IEnrollment } from "../../interfaces/enrollment.interface";
 
 export function MyEnrollmentsPage() {
-  const { enrollments, hasAny, filterGroups, isLoading, error, drop, canDrop, confirmModal } =
-    useMyEnrollments();
+  const {
+    enrollments,
+    hasAny,
+    filterGroups,
+    isLoading,
+    error,
+    drop,
+    canDrop,
+    canPrintReceipt,
+    receiptEnrollment,
+    institution,
+    student,
+    openReceipt,
+    closeReceipt,
+    confirmModal,
+  } = useMyEnrollments();
 
   const columns: TableColumn<IEnrollment>[] = [
     { key: "subject", header: "Materia", render: (e) => e.offering.subject.name },
-    { key: "type", header: "Tipo", render: (e) => PERIOD_TYPE_LABELS[e.offering.period.type] },
+    { key: "type", header: "Tipo", nowrap: true, render: (e) => PERIOD_TYPE_LABELS[e.offering.period.type] },
     { key: "period", header: "Período", render: (e) => e.offering.period.name },
-    { key: "modality", header: "Modalidad", render: (e) => MODALITY_LABELS[e.modality] },
-    { key: "examDate", header: "Fecha de examen", render: (e) => formatDateTime(e.offering.examDate) },
-    { key: "status", header: "Estado", render: (e) => <StatusBadge status={e.status} size="sm" /> },
+    { key: "modality", header: "Modalidad", nowrap: true, render: (e) => MODALITY_LABELS[e.modality] },
+    { key: "examDate", header: "Examen", nowrap: true, render: (e) => formatDateTime(e.offering.examDate) },
+    {
+      key: "status",
+      header: "Estado",
+      nowrap: true,
+      render: (e) => <StatusBadge status={e.status} size="sm" />,
+    },
     {
       key: "result",
       header: "Resultado",
+      nowrap: true,
       render: (e) => (e.result ? <StatusBadge status={e.result} size="sm" /> : "—"),
     },
-    { key: "grade", header: "Nota", align: "center", render: (e) => formatGrade(e.grade) },
+    { key: "grade", header: "Nota", align: "center", nowrap: true, render: (e) => formatGrade(e.grade) },
     {
       key: "actions",
-      header: "",
+      header: "Acciones",
       align: "right",
-      render: (e) =>
-        canDrop(e) ? (
-          <Button
-            label="Dar de baja"
-            size="sm"
-            variant="danger"
-            ariaLabel={`Dar de baja ${e.offering.subject.name}`}
-            onClick={() => drop(e)}
-          />
-        ) : (
-          "—"
-        ),
+      nowrap: true,
+      render: (e) => {
+        const actions = [
+          ...(canPrintReceipt(e)
+            ? [
+                {
+                  label: "Comprobante",
+                  icon: Printer,
+                  size: "sm" as const,
+                  variant: "secondary" as const,
+                  ariaLabel: `Imprimir comprobante de ${e.offering.subject.name}`,
+                  onClick: () => openReceipt(e),
+                },
+              ]
+            : []),
+          ...(canDrop(e)
+            ? [
+                {
+                  label: "Dar de baja",
+                  size: "sm" as const,
+                  variant: "danger" as const,
+                  ariaLabel: `Dar de baja ${e.offering.subject.name}`,
+                  onClick: () => drop(e),
+                },
+              ]
+            : []),
+        ];
+        return actions.length > 0 ? <ButtonGroup align="end" nowrap actions={actions} /> : "—";
+      },
     },
   ];
 
@@ -65,6 +105,19 @@ export function MyEnrollmentsPage() {
         }
       />
       <ConfirmModal {...confirmModal} />
+      <PrintPreviewModal
+        isOpen={receiptEnrollment !== null}
+        title="Vista previa — Comprobante de Inscripción"
+        onClose={closeReceipt}
+      >
+        {receiptEnrollment && (
+          <EnrollmentReceiptDocument
+            enrollment={receiptEnrollment}
+            student={student}
+            institution={institution}
+          />
+        )}
+      </PrintPreviewModal>
     </Stack>
   );
 }
