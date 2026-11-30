@@ -13,6 +13,9 @@ interface DashboardStats {
   careers: number;
   subjects: number;
   students: number;
+  activeStudents: number;
+  teachers: number;
+  activeTeachers: number;
   openPeriods: string[];
 }
 
@@ -31,9 +34,10 @@ export interface QuickLinkConfig {
 }
 
 async function loadStats(): Promise<DashboardStats> {
-  const [careers, students, openPeriods] = await Promise.all([
+  const [careers, students, teachers, openPeriods] = await Promise.all([
     careersService.getAll(),
     usersService.getAll({ role: RoleLevel.ALUMNO }),
+    usersService.getAll({ role: RoleLevel.DOCENTE }),
     enrollmentPeriodsService.getOpen(),
   ]);
   const subjectLists = await Promise.all(careers.map((c) => subjectsService.getByCareer(c.id)));
@@ -41,6 +45,9 @@ async function loadStats(): Promise<DashboardStats> {
     careers: careers.length,
     subjects: subjectLists.reduce((total, list) => total + list.length, 0),
     students: students.length,
+    activeStudents: students.filter((s) => s.status === "ACTIVE").length,
+    teachers: teachers.length,
+    activeTeachers: teachers.filter((t) => t.status === "ACTIVE").length,
     openPeriods: openPeriods.map((p) => p.name),
   };
 }
@@ -53,9 +60,24 @@ export function useDirectorDashboard() {
   const pending = isLoading && !data ? "…" : "—";
 
   const stats: StatCardConfig[] = [
-    { id: "careers", title: "Carreras activas", value: data?.careers ?? pending },
-    { id: "subjects", title: "Materias", value: data?.subjects ?? pending },
-    { id: "students", title: "Alumnos", value: data?.students ?? pending },
+    {
+      id: "careers",
+      title: "Carreras activas",
+      value: data?.careers ?? pending,
+      description: data ? `${data.subjects} materias en planes activos` : undefined,
+    },
+    {
+      id: "students",
+      title: "Alumnos",
+      value: data?.students ?? pending,
+      description: data ? `${data.activeStudents} activos` : undefined,
+    },
+    {
+      id: "teachers",
+      title: "Docentes",
+      value: data?.teachers ?? pending,
+      description: data ? `${data.activeTeachers} activos` : undefined,
+    },
     {
       id: "periods",
       title: "Períodos abiertos",
@@ -75,23 +97,37 @@ export function useDirectorDashboard() {
       {
         id: "students",
         title: "Alumnos e historial (Día Cero)",
-        description: "Alta de alumnos y carga rápida de materias previas.",
+        description: "Legajos, credenciales y carga rápida de materias previas.",
         onClick: () => navigate(ROUTES.director.students),
+      },
+      {
+        id: "teachers",
+        title: "Cuerpo docente",
+        description: "Alta, edición, claves y estado de los profesores.",
+        onClick: () => navigate(ROUTES.director.teachers),
       },
       {
         id: "periods",
         title: "Períodos y ofertas",
-        description: "Inscripciones a cursadas, turnos de finales y mesas.",
+        description: "Inscripciones a cursadas, mesas, asignación docente y actas.",
         onClick: () => navigate(ROUTES.director.periods),
       },
     ];
     if (user?.role === RoleLevel.SUPER_ADMIN) {
-      links.push({
-        id: "institution",
-        title: "Configuración institucional",
-        description: "Datos del instituto y reglas de aprobación.",
-        onClick: () => navigate(ROUTES.director.institution),
-      });
+      links.push(
+        {
+          id: "directors",
+          title: "Equipo directivo",
+          description: "Cuentas de dirección y secretaría académica.",
+          onClick: () => navigate(ROUTES.director.directors),
+        },
+        {
+          id: "institution",
+          title: "Configuración institucional",
+          description: "Datos del instituto y reglas de aprobación.",
+          onClick: () => navigate(ROUTES.director.institution),
+        },
+      );
     }
     return links;
   }, [navigate, user?.role]);

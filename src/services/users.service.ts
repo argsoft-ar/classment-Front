@@ -1,5 +1,7 @@
 import { apiClient } from "./api.client";
 import type {
+  ChangeOwnPasswordDto,
+  ChangeOwnPasswordResult,
   CreateUserDto,
   IUserPublic,
   UpdateUserDto,
@@ -8,6 +10,8 @@ import type {
 
 export const usersService = {
   me: () => apiClient.get<IUserPublic>("/users/me"),
+  changeOwnPassword: (dto: ChangeOwnPasswordDto) =>
+    apiClient.patch<ChangeOwnPasswordResult>("/users/me/password", dto),
   getAll: (query: UsersQuery = {}) => apiClient.get<IUserPublic[]>("/users", { ...query }),
   getById: (id: string) => apiClient.get<IUserPublic>(`/users/${encodeURIComponent(id)}`),
   create: (dto: CreateUserDto) => apiClient.post<IUserPublic>("/users", dto),

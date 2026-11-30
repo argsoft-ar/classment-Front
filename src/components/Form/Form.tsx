@@ -23,6 +23,8 @@ export interface FormField {
   max?: string | number;
   /** Deshabilita el campo */
   disabled?: boolean;
+  /** Sugerencia de autocompletado del navegador (ej. "new-password", "current-password") */
+  autoComplete?: string;
 }
 
 interface FormProps {
@@ -142,7 +144,7 @@ export function Form({
                 errors[field.name] ? `${field.name}-error` : undefined
               }
               autoComplete={
-                field.type === "password" ? "current-password" : "on"
+                field.autoComplete ?? (field.type === "password" ? "current-password" : "on")
               }
             />
           )}

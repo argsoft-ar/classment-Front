@@ -149,7 +149,7 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-3);
     background-color: var(--color-bg);
     /* El borde de un th sticky con border-collapse se pierde al scrollear:
        se dibuja con box-shadow para que acompañe al encabezado. */
@@ -166,9 +166,15 @@
 
   .cell {
     display: table-cell;
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-3);
     text-align: left;
     vertical-align: middle;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+
+  .cellNowrap {
     white-space: nowrap;
   }
 

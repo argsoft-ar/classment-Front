@@ -91,14 +91,16 @@
   /* Closed: off-canvas and removed from tab order / a11y tree. */
   transform: translateX(-100%);
   visibility: hidden;
+  pointer-events: none;
   transition:
-    transform var(--transition-slow),
-    visibility var(--transition-slow);
+    transform var(--transition-base),
+    visibility var(--transition-base);
 }
 
 .sidebarOpen {
   transform: translateX(0);
   visibility: visible;
+  pointer-events: auto;
 }
 
 .brand {
@@ -202,6 +204,38 @@
   color: var(--color-text-secondary);
 }
 
+.accountLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 2.35rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.accountLink:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background-color: color-mix(in srgb, var(--color-primary) 6%, transparent);
+}
+
+.accountLinkActive {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+
 .logoutBtn {
   display: inline-flex;
   align-items: center;
@@ -228,6 +262,7 @@
 
 .menuToggle:focus-visible,
 .link:focus-visible,
+.accountLink:focus-visible,
 .logoutBtn:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
@@ -254,6 +289,7 @@
     box-shadow: none;
     transform: none;
     visibility: visible;
+    pointer-events: auto;
     transition: none;
   }
 

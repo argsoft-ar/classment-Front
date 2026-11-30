@@ -12,6 +12,8 @@ export interface TableColumn<T> {
   render?: (row: T) => ReactNode;
   /** Alineación del contenido */
   align?: "left" | "center" | "right";
+  /** Mantiene la celda en una sola línea en desktop (útil para códigos, DNI, badges o acciones) */
+  nowrap?: boolean;
 }
 
 export interface TableProps<T extends object> {
@@ -113,7 +115,7 @@ export function Table<T extends object>({
                   <td
                     key={col.key}
                     data-label={col.header}
-                    className={`${styles.cell} ${alignClass(col.align)}`}
+                    className={`${styles.cell} ${alignClass(col.align)} ${col.nowrap ? styles.cellNowrap : ""}`.trim()}
                   >
                     {col.render ? col.render(row) : renderDefault(row, col.key)}
                   </td>

@@ -43,6 +43,12 @@ const EXACT_MESSAGES: Record<string, string> = {
     "Con promoción habilitada, la nota de promoción es obligatoria y debe ser mayor o igual a la de aprobación.",
   "You cannot deactivate your own account": "No podés desactivar tu propia cuenta.",
   "Cannot activate a user without a password": "No se puede activar un usuario sin contraseña.",
+  "Current password is incorrect": "La contraseña actual es incorrecta.",
+  "New password must be different from current password":
+    "La nueva contraseña debe ser distinta de la actual.",
+  "Too many password change attempts, please try again later":
+    "Demasiados intentos de cambio de contraseña. Intentá nuevamente en unos minutos.",
+  "Resource already exists": "Ya existe un registro con esos datos.",
   "Closed enrollments can only be rectified by Directivo or SuperAdmin":
     "Las actas ya cerradas solo pueden ser rectificadas por Dirección.",
   "Cannot grade a dropped enrollment": "No se puede calificar una inscripción dada de baja.",

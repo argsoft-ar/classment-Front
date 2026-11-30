@@ -23,7 +23,7 @@
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   box-shadow: var(--shadow-xl);
   outline: none;
-  animation: slideUp var(--transition-slow) forwards;
+  animation: slideUp var(--transition-fast) forwards;
 }
 
 .dialog:focus-visible {
@@ -41,8 +41,12 @@
 
 .title {
   margin: 0;
+  padding-top: var(--space-1);
+  min-width: 0;
   font-size: var(--font-size-lg);
   font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: break-word;
   color: var(--color-text-primary);
 }
 
@@ -52,6 +56,7 @@
   justify-content: center;
   width: 2.25rem;
   height: 2.25rem;
+  margin-right: calc(var(--space-1) * -1);
   flex-shrink: 0;
   border: none;
   border-radius: var(--radius-md);

@@ -5,10 +5,12 @@
   flex-direction: column;
   padding-top: var(--topbar-height);
   background-color: var(--color-bg);
+  overflow-x: clip;
 }
 
 .main {
   flex: 1;
+  min-width: 0;
   padding: var(--space-4);
   max-width: 1280px;
   width: 100%;

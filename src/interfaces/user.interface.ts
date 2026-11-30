@@ -20,7 +20,17 @@ export interface IUserPublic {
   role: RoleLevel;
   status: UserStatus;
   careers: IUserCareer[];
+  taughtOfferingsCount: number;
   createdAt: string;
+}
+
+export interface ChangeOwnPasswordDto {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface ChangeOwnPasswordResult {
+  token: string;
 }
 
 export interface CreateUserDto {

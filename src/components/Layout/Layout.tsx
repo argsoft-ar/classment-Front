@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Navbar } from "../Navbar/Navbar";
 import { Footer } from "../Footer/Footer";
 import { useAuth } from "../../hooks/useAuth";
-import { getNavItems } from "../../config/navigation.config";
+import { ROUTES, getNavItems } from "../../config/navigation.config";
 import { ROLE_LABELS, isValidRole } from "../../types/rbac.types";
 import styles from "./Layout.module.css";
 
@@ -22,6 +22,7 @@ export function Layout({ children }: LayoutProps) {
         userName={user?.email ?? ""}
         role={isValidRole(role) ? ROLE_LABELS[role] : ""}
         items={getNavItems(role)}
+        accountTo={ROUTES.account}
         onLogout={logout}
       />
       <main className={styles.main}>{children}</main>

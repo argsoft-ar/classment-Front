@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useAsyncData } from "./useAsyncData";
 import { useModalForm } from "./useModalForm";
 import { useNotify } from "./useNotify";
@@ -8,11 +8,11 @@ import { careersService } from "../services/careers.service";
 import { subjectsService } from "../services/subjects.service";
 import { usersService } from "../services/users.service";
 import { getErrorMessage } from "../utils/error.utils";
-import { fromDateTimeLocal } from "../utils/date.utils";
+import { fromDateTimeLocal, toDateTimeLocal } from "../utils/date.utils";
 import { formatPeriodTitle, yearLabel } from "../utils/labels.utils";
 import { RoleLevel } from "../types/rbac.types";
 import type { IEnrollmentPeriod } from "../interfaces/enrollment-period.interface";
-import type { IOffering } from "../interfaces/offering.interface";
+import type { IOffering, UpdateOfferingDto } from "../interfaces/offering.interface";
 import type { FilterBarGroup } from "../components/FilterBar/FilterBar";
 import type { FormField } from "../components/Form/Form";
 import type { FormModalProps } from "../components/FormModal/FormModal";
@@ -78,9 +78,11 @@ export function useOfferingsManagement(
   const { data, isLoading, error, reload } = useAsyncData(loadOfferingsData);
   const [periodFilter, setPeriodFilter] = useState<string>(ALL_PERIODS);
   const [yearFilter, setYearFilter] = useState<string>("ALL");
+  const [editingOffering, setEditingOffering] = useState<IOffering | null>(null);
   const modal = useModalForm<OfferingFormValues>(INITIAL_VALUES, validateOffering);
 
-  const careers = data?.careers ?? [];
+  const careers = useMemo(() => data?.careers ?? [], [data]);
+  const teachers = useMemo(() => data?.teachers ?? [], [data]);
   const selectedPeriod = periods.find((p) => p.id === modal.values.periodId);
   const isFinalPeriod = selectedPeriod?.type === "FINAL";
 
@@ -89,13 +91,46 @@ export function useOfferingsManagement(
     label: periodOptionLabel(p),
   }));
 
+  const teacherOptions = useMemo<SelectOption[]>(() => {
+    const eligible = teachers
+      .filter((t) => t.status !== "INACTIVE")
+      .map((t) => ({
+        value: t.id,
+        label:
+          t.status === "INVITED"
+            ? `${t.lastName}, ${t.firstName} (Invitado)`
+            : `${t.lastName}, ${t.firstName}`,
+      }));
+
+    // If editing an offering whose currently assigned teacher was deactivated, keep them visible
+    // as the initial selection so the director can edit cupo/date or reassign cleanly.
+    if (editingOffering?.teacherId) {
+      const assigned = teachers.find((t) => t.id === editingOffering.teacherId);
+      if (assigned && assigned.status === "INACTIVE") {
+        eligible.unshift({
+          value: assigned.id,
+          label: `${assigned.lastName}, ${assigned.firstName} (Inactivo)`,
+        });
+      }
+    }
+    return eligible;
+  }, [teachers, editingOffering]);
+
   const fields: FormField[] = [
-    { name: "periodId", label: "Período", type: "select", required: true, options: periodOptions },
+    {
+      name: "periodId",
+      label: "Período",
+      type: "select",
+      required: true,
+      disabled: modal.isEditing,
+      options: periodOptions,
+    },
     {
       name: "careerId",
       label: "Carrera",
       type: "select",
       required: true,
+      disabled: modal.isEditing,
       options: careers.map((c) => ({ value: c.id, label: c.name })),
     },
     {
@@ -103,17 +138,14 @@ export function useOfferingsManagement(
       label: "Materia",
       type: "select",
       required: true,
-      disabled: !modal.values.careerId,
+      disabled: modal.isEditing || !modal.values.careerId,
       options: data?.subjectsByCareer[modal.values.careerId] ?? [],
     },
     {
       name: "teacherId",
       label: "Docente (opcional)",
       type: "select",
-      options: (data?.teachers ?? []).map((t) => ({
-        value: t.id,
-        label: `${t.lastName}, ${t.firstName}`,
-      })),
+      options: teacherOptions,
     },
     ...(isFinalPeriod
       ? [{ name: "examDate", label: "Fecha y hora del examen", type: "datetime-local" as const }]
@@ -127,25 +159,72 @@ export function useOfferingsManagement(
     if (name === "careerId") modal.handleChange("subjectId", "");
   };
 
+  const openCreate = () => {
+    setEditingOffering(null);
+    modal.openCreate({
+      periodId: periodFilter,
+      careerId: careers.length === 1 ? careers[0].id : "",
+    });
+  };
+
+  const openEdit = (offering: IOffering) => {
+    const career = careers.find((c) =>
+      c.studyPlans.some((sp) => sp.id === offering.subject.studyPlanId),
+    );
+    setEditingOffering(offering);
+    modal.openEdit(offering.id, {
+      periodId: offering.periodId,
+      careerId: career?.id ?? "",
+      subjectId: offering.subjectId,
+      teacherId: offering.teacherId ?? "",
+      examDate: toDateTimeLocal(offering.examDate),
+      maxCapacity: offering.maxCapacity !== null ? String(offering.maxCapacity) : "",
+    });
+  };
+
   const formModal: FormModalProps = {
     isOpen: modal.isOpen,
-    title: "Nueva oferta",
-    onClose: modal.close,
+    title: modal.isEditing ? "Editar oferta" : "Nueva oferta",
+    onClose: () => {
+      setEditingOffering(null);
+      modal.close();
+    },
     fields,
     values: modal.values,
     errors: modal.errors,
     onChange,
     isLoading: modal.isSubmitting,
-    submitLabel: "Crear oferta",
-    onSubmit: modal.bindSubmit(async (values) => {
-      await offeringsService.create({
-        periodId: values.periodId,
-        subjectId: values.subjectId,
-        teacherId: values.teacherId || null,
-        examDate: isFinalPeriod ? fromDateTimeLocal(values.examDate) : null,
-        maxCapacity: values.maxCapacity ? Number(values.maxCapacity) : null,
-      });
-      notify("Oferta creada", "success");
+    submitLabel: modal.isEditing ? "Guardar cambios" : "Crear oferta",
+    onSubmit: modal.bindSubmit(async (values, editingId) => {
+      if (editingId) {
+        const nextTeacherId = values.teacherId || null;
+        const teacherUnchanged = nextTeacherId === (editingOffering?.teacherId ?? null);
+        const assignedTeacher = nextTeacherId
+          ? teachers.find((t) => t.id === nextTeacherId)
+          : null;
+
+        const dto: UpdateOfferingDto = {
+          maxCapacity: values.maxCapacity ? Number(values.maxCapacity) : null,
+          ...(isFinalPeriod && { examDate: fromDateTimeLocal(values.examDate) }),
+          // Skip sending an unchanged inactive teacher so cupo/examDate updates still succeed.
+          ...(!(teacherUnchanged && assignedTeacher?.status === "INACTIVE") && {
+            teacherId: nextTeacherId,
+          }),
+        };
+
+        await offeringsService.update(editingId, dto);
+        notify("Oferta actualizada", "success");
+      } else {
+        await offeringsService.create({
+          periodId: values.periodId,
+          subjectId: values.subjectId,
+          teacherId: values.teacherId || null,
+          examDate: isFinalPeriod ? fromDateTimeLocal(values.examDate) : null,
+          maxCapacity: values.maxCapacity ? Number(values.maxCapacity) : null,
+        });
+        notify("Oferta creada", "success");
+      }
+      setEditingOffering(null);
       reload();
       onPeriodsChanged();
     }),
@@ -217,11 +296,8 @@ export function useOfferingsManagement(
       onChange: handlePeriodFilterChange,
     },
     setPeriodFilter: handlePeriodFilterChange,
-    openCreate: () =>
-      modal.openCreate({
-        periodId: periodFilter,
-        careerId: careers.length === 1 ? careers[0].id : "",
-      }),
+    openCreate,
+    openEdit,
     remove,
     formModal,
   };

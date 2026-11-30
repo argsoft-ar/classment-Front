@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { NavLink } from "react-router-dom";
-import { GraduationCap, LogOut, Menu, X } from "lucide-react";
+import { GraduationCap, LogOut, Menu, UserCog, X } from "lucide-react";
 import { useDrawer } from "../../hooks/useDrawer";
 import type { NavbarItem } from "../../interfaces/navigation.interface";
 import styles from "./Navbar.module.css";
@@ -15,6 +15,9 @@ export interface NavbarProps {
   /** Human-readable role label. */
   role: string;
   items: NavbarItem[];
+  /** Optional route to the user's own account/security page. */
+  accountTo?: string;
+  accountLabel?: string;
   onLogout: () => void;
   logoutLabel?: string;
   /** Accessible name of the navigation landmark. */
@@ -30,6 +33,8 @@ export function Navbar({
   userName,
   role,
   items,
+  accountTo,
+  accountLabel = "Mi cuenta",
   onLogout,
   logoutLabel = "Cerrar sesión",
   ariaLabel = "Navegación principal",
@@ -102,6 +107,18 @@ export function Navbar({
             </span>
             {role && <span className={styles.userRole}>{role}</span>}
           </div>
+          {accountTo && (
+            <NavLink
+              to={accountTo}
+              onClick={close}
+              className={({ isActive }) =>
+                `${styles.accountLink} ${isActive ? styles.accountLinkActive : ""}`.trim()
+              }
+            >
+              <UserCog aria-hidden="true" size={16} />
+              <span>{accountLabel}</span>
+            </NavLink>
+          )}
           <button className={styles.logoutBtn} onClick={onLogout} type="button">
             <LogOut aria-hidden="true" size={16} />
             <span>{logoutLabel}</span>

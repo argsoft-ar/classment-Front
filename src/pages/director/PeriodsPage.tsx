@@ -34,14 +34,15 @@ export function PeriodsPage() {
 
   const periodColumns: TableColumn<PeriodRow>[] = [
     { key: "name", header: "Período" },
-    { key: "type", header: "Tipo", render: (p) => PERIOD_TYPE_LABELS[p.type] },
-    { key: "academicYear", header: "Ciclo" },
-    { key: "callNumber", header: "Llamado", render: (p) => callLabel(p.callNumber) },
-    { key: "startsAt", header: "Apertura", render: (p) => formatDateTime(p.startsAt) },
-    { key: "endsAt", header: "Cierre", render: (p) => formatDateTime(p.endsAt) },
+    { key: "type", header: "Tipo", nowrap: true, render: (p) => PERIOD_TYPE_LABELS[p.type] },
+    { key: "academicYear", header: "Ciclo", align: "center", nowrap: true },
+    { key: "callNumber", header: "Llamado", nowrap: true, render: (p) => callLabel(p.callNumber) },
+    { key: "startsAt", header: "Apertura", nowrap: true, render: (p) => formatDateTime(p.startsAt) },
+    { key: "endsAt", header: "Cierre", nowrap: true, render: (p) => formatDateTime(p.endsAt) },
     {
       key: "state",
       header: "Estado",
+      nowrap: true,
       render: (p) => (
         <StatusBadge
           status={PERIOD_STATE_BADGE[p.state].status}
@@ -50,11 +51,18 @@ export function PeriodsPage() {
         />
       ),
     },
-    { key: "offerings", header: "Ofertas", align: "center", render: (p) => p._count?.offerings ?? 0 },
+    {
+      key: "offerings",
+      header: "Ofertas",
+      align: "center",
+      nowrap: true,
+      render: (p) => p._count?.offerings ?? 0,
+    },
     {
       key: "actions",
       header: "Acciones",
       align: "right",
+      nowrap: true,
       render: (p) => (
         <ButtonGroup
           align="end"
@@ -75,25 +83,34 @@ export function PeriodsPage() {
 
   const offeringColumns: TableColumn<IOffering>[] = [
     { key: "subject", header: "Materia", render: (o) => o.subject.name },
-    { key: "year", header: "Año", render: (o) => yearLabel(o.subject.yearLevel) },
+    { key: "year", header: "Año", nowrap: true, render: (o) => yearLabel(o.subject.yearLevel) },
     { key: "period", header: "Período", render: (o) => periodOptionLabel(o.period) },
     {
       key: "teacher",
       header: "Docente",
       render: (o) => (o.teacher ? `${o.teacher.lastName}, ${o.teacher.firstName}` : "Sin asignar"),
     },
-    { key: "examDate", header: "Fecha de examen", render: (o) => formatDateTime(o.examDate) },
+    {
+      key: "examDate",
+      header: "Examen",
+      nowrap: true,
+      render: (o) => formatDateTime(o.examDate),
+    },
     {
       key: "enrolled",
-      header: "Inscriptos",
+      header: "Inscriptos / Cupo",
       align: "center",
-      render: (o) => formatOfferingEnrollmentCount(o),
+      nowrap: true,
+      render: (o) => {
+        const count = formatOfferingEnrollmentCount(o);
+        return o.maxCapacity ? `${count} / ${o.maxCapacity}` : count;
+      },
     },
-    { key: "maxCapacity", header: "Cupo", align: "center", render: (o) => o.maxCapacity ?? "Libre" },
     {
       key: "actions",
       header: "Acciones",
       align: "right",
+      nowrap: true,
       render: (o) => (
         <ButtonGroup
           align="end"
@@ -105,6 +122,13 @@ export function PeriodsPage() {
               variant: "secondary",
               ariaLabel: `Abrir acta y notas de ${o.subject.name}`,
               onClick: () => navigate(ROUTES.director.offeringGrades(o.id)),
+            },
+            {
+              label: "Editar",
+              size: "sm",
+              variant: "secondary",
+              ariaLabel: `Editar oferta de ${o.subject.name}`,
+              onClick: () => offerings.openEdit(o),
             },
             {
               label: "Eliminar",

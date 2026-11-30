@@ -1,14 +1,26 @@
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAsyncData } from "./useAsyncData";
+import { useConfirm } from "./useConfirm";
 import { useModalForm } from "./useModalForm";
 import { useNotify } from "./useNotify";
+import { usePasswordReset } from "./usePasswordReset";
 import { usersService } from "../services/users.service";
 import { careersService } from "../services/careers.service";
 import { ROUTES } from "../config/navigation.config";
+import { getErrorMessage } from "../utils/error.utils";
 import { RoleLevel } from "../types/rbac.types";
 import type { IUserPublic } from "../interfaces/user.interface";
+import type { FilterBarGroup } from "../components/FilterBar/FilterBar";
 import type { FormField } from "../components/Form/Form";
 import type { FormModalProps } from "../components/FormModal/FormModal";
+import {
+  buildUserStatusFilterGroup,
+  filterUsers,
+  formatUserFullName,
+  validateBaseUser,
+  type UserStatusFilter,
+} from "../utils/user.utils";
 
 type StudentFormValues = {
   dni: string;
@@ -32,22 +44,14 @@ const INITIAL_VALUES: StudentFormValues = {
   password: "",
 };
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const DNI_PATTERN = /^\d{7,10}$/;
-
-function validateStudent(values: StudentFormValues): Record<string, string> {
-  const errors: Record<string, string> = {};
-  if (!DNI_PATTERN.test(values.dni)) errors.dni = "El DNI debe tener entre 7 y 10 dígitos";
-  if (!values.firstName.trim()) errors.firstName = "El nombre es requerido";
-  if (!values.lastName.trim()) errors.lastName = "El apellido es requerido";
-  if (!EMAIL_PATTERN.test(values.email)) errors.email = "Ingresá un email válido";
-  if (!values.careerId) errors.careerId = "Seleccioná la carrera";
-  const cohort = Number(values.cohortYear);
-  if (!Number.isInteger(cohort) || cohort < 1990 || cohort > 2100) {
-    errors.cohortYear = "Año de ingreso inválido";
-  }
-  if (values.password && values.password.length < 8) {
-    errors.password = "Mínimo 8 caracteres";
+function validateStudent(values: StudentFormValues, isEditing: boolean): Record<string, string> {
+  const errors = validateBaseUser(values, isEditing);
+  if (!isEditing) {
+    if (!values.careerId) errors.careerId = "Seleccioná la carrera";
+    const cohort = Number(values.cohortYear);
+    if (!Number.isInteger(cohort) || cohort < 1990 || cohort > 2100) {
+      errors.cohortYear = "Año de ingreso inválido";
+    }
   }
   return errors;
 }
@@ -63,63 +67,192 @@ async function loadStudentsData() {
 export function useStudentsManagement() {
   const navigate = useNavigate();
   const notify = useNotify();
+  const confirm = useConfirm();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>("ALL");
+  const [careerFilter, setCareerFilter] = useState("ALL");
+
   const { data, isLoading, error, reload } = useAsyncData(loadStudentsData);
-  const modal = useModalForm<StudentFormValues>(INITIAL_VALUES, validateStudent);
-  const careers = data?.careers ?? [];
+  const [isEditingMode, setIsEditingMode] = useState(false);
+  const modal = useModalForm<StudentFormValues>(INITIAL_VALUES, (values) =>
+    validateStudent(values, isEditingMode),
+  );
+  const passwordReset = usePasswordReset(reload);
+
+  const careers = useMemo(() => data?.careers ?? [], [data]);
+  const allStudents = useMemo(() => data?.students ?? [], [data]);
+
+  const students = useMemo(
+    () =>
+      filterUsers(allStudents, {
+        query: search,
+        status: statusFilter,
+        careerId: careerFilter,
+      }),
+    [allStudents, search, statusFilter, careerFilter],
+  );
+
+  const filterGroups = useMemo<FilterBarGroup[]>(() => {
+    const groups: FilterBarGroup[] = [
+      buildUserStatusFilterGroup(allStudents, statusFilter, setStatusFilter),
+    ];
+    if (careers.length > 1) {
+      groups.push({
+        id: "career",
+        label: "Carrera",
+        value: careerFilter,
+        onChange: setCareerFilter,
+        options: [
+          { value: "ALL", label: "Todas", count: allStudents.length },
+          ...careers.map((c) => ({
+            value: c.id,
+            label: c.name,
+            count: allStudents.filter((s) => s.careers.some((sc) => sc.careerId === c.id)).length,
+          })),
+        ],
+      });
+    }
+    return groups;
+  }, [allStudents, careers, statusFilter, careerFilter]);
 
   const fields: FormField[] = [
     { name: "dni", label: "DNI", type: "text", placeholder: "Solo números", required: true },
     { name: "firstName", label: "Nombre", type: "text", required: true },
     { name: "lastName", label: "Apellido", type: "text", required: true },
     { name: "email", label: "Email", type: "email", required: true },
-    {
-      name: "careerId",
-      label: "Carrera",
-      type: "select",
-      required: true,
-      options: careers.map((c) => ({ value: c.id, label: c.name })),
-    },
-    { name: "cohortYear", label: "Año de ingreso (cohorte)", type: "number", min: 1990, max: 2100 },
-    {
-      name: "password",
-      label: "Contraseña inicial (opcional: sin contraseña queda Invitado)",
-      type: "password",
-    },
+    ...(!modal.isEditing
+      ? [
+          {
+            name: "careerId",
+            label: "Carrera",
+            type: "select" as const,
+            required: true,
+            options: careers.map((c) => ({ value: c.id, label: c.name })),
+          },
+          {
+            name: "cohortYear",
+            label: "Año de ingreso (cohorte)",
+            type: "number" as const,
+            min: 1990,
+            max: 2100,
+          },
+          {
+            name: "password",
+            label: "Contraseña inicial (opcional: sin contraseña queda Invitado)",
+            type: "password" as const,
+            autoComplete: "new-password",
+          },
+        ]
+      : []),
   ];
+
+  const openCreate = () => {
+    setIsEditingMode(false);
+    modal.openCreate(careers.length === 1 ? { careerId: careers[0].id } : {});
+  };
+
+  const openEdit = (student: IUserPublic) => {
+    setIsEditingMode(true);
+    modal.openEdit(student.id, {
+      dni: student.dni,
+      firstName: student.firstName,
+      lastName: student.lastName,
+      email: student.email,
+      careerId: student.careers[0]?.careerId ?? "",
+      cohortYear: String(student.careers[0]?.cohortYear ?? CURRENT_YEAR),
+      password: "",
+    });
+  };
+
+  const toggleStatus = (student: IUserPublic) => {
+    const fullName = formatUserFullName(student);
+    if (student.status === "ACTIVE") {
+      confirm.request({
+        title: "Desactivar alumno",
+        message: `¿Desactivar la cuenta de ${fullName}? Se cerrarán sus sesiones activas y su historial académico permanecerá resguardado.`,
+        confirmLabel: "Desactivar",
+        variant: "danger",
+        onConfirm: async () => {
+          try {
+            await usersService.deactivate(student.id);
+            notify(`Cuenta de ${fullName} desactivada`, "success");
+            reload();
+          } catch (err) {
+            notify(getErrorMessage(err), "error", 6000);
+          }
+        },
+      });
+      return;
+    }
+
+    confirm.request({
+      title: "Reactivar alumno",
+      message: `¿Reactivar la cuenta de ${fullName}? Podrá volver a ingresar con su contraseña vigente.`,
+      confirmLabel: "Reactivar",
+      variant: "primary",
+      onConfirm: async () => {
+        try {
+          await usersService.update(student.id, { status: "ACTIVE" });
+          notify(`Cuenta de ${fullName} reactivada`, "success");
+          reload();
+        } catch (err) {
+          notify(getErrorMessage(err), "error", 6000);
+        }
+      },
+    });
+  };
 
   const formModal: FormModalProps = {
     isOpen: modal.isOpen,
-    title: "Nuevo alumno",
+    title: modal.isEditing ? "Editar alumno" : "Nuevo alumno",
     onClose: modal.close,
     fields,
     values: modal.values,
     errors: modal.errors,
     onChange: modal.handleChange,
     isLoading: modal.isSubmitting,
-    submitLabel: "Crear alumno",
-    onSubmit: modal.bindSubmit(async (values) => {
-      const created = await usersService.create({
-        role: RoleLevel.ALUMNO,
-        dni: values.dni.trim(),
-        firstName: values.firstName.trim(),
-        lastName: values.lastName.trim(),
-        email: values.email.trim(),
-        careerId: values.careerId,
-        cohortYear: Number(values.cohortYear),
-        password: values.password || undefined,
-      });
-      notify(`Alumno ${created.firstName} ${created.lastName} creado`, "success");
+    submitLabel: modal.isEditing ? "Guardar cambios" : "Crear alumno",
+    onSubmit: modal.bindSubmit(async (values, editingId) => {
+      if (editingId) {
+        const updated = await usersService.update(editingId, {
+          dni: values.dni.trim(),
+          firstName: values.firstName.trim(),
+          lastName: values.lastName.trim(),
+          email: values.email.trim(),
+        });
+        notify(`Datos de ${formatUserFullName(updated)} actualizados`, "success");
+      } else {
+        const created = await usersService.create({
+          role: RoleLevel.ALUMNO,
+          dni: values.dni.trim(),
+          firstName: values.firstName.trim(),
+          lastName: values.lastName.trim(),
+          email: values.email.trim(),
+          careerId: values.careerId,
+          cohortYear: Number(values.cohortYear),
+          password: values.password || undefined,
+        });
+        notify(`Alumno ${formatUserFullName(created)} creado`, "success");
+      }
       reload();
     }),
   };
 
   return {
-    students: data?.students ?? [],
+    students,
+    totalCount: allStudents.length,
     isLoading,
     error,
-    openCreate: () =>
-      modal.openCreate(careers.length === 1 ? { careerId: careers[0].id } : {}),
+    search,
+    setSearch,
+    filterGroups,
+    openCreate,
+    openEdit,
+    openPasswordReset: passwordReset.open,
+    toggleStatus,
     goToHistory: (student: IUserPublic) => navigate(ROUTES.director.studentHistory(student.id)),
     formModal,
+    passwordResetModal: passwordReset.modalProps,
+    confirmModal: confirm.modalProps,
   };
 }

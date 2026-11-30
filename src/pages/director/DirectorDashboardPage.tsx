@@ -25,7 +25,7 @@ export function DirectorDashboardPage() {
         ))}
       </CardWrapper>
 
-      <CardWrapper columns={quickLinks.length > 3 ? 4 : 3} title="Accesos rápidos">
+      <CardWrapper columns={quickLinks.length === 4 ? 4 : 3} title="Accesos rápidos">
         {quickLinks.map((link) => (
           <Card
             key={link.id}

@@ -6,7 +6,9 @@ import {
   ClipboardList,
   LayoutDashboard,
   ListChecks,
+  ShieldCheck,
   TrendingUp,
+  UserCheck,
   Users,
 } from "lucide-react";
 import { RoleLevel, isValidRole } from "../types/rbac.types";
@@ -15,6 +17,7 @@ import type { NavbarItem } from "../interfaces/navigation.interface";
 /** Centralized route paths (avoid magic strings across pages/hooks). */
 export const ROUTES = {
   login: "/",
+  account: "/cuenta",
   director: {
     dashboard: "/director",
     careers: "/director/carreras",
@@ -23,6 +26,8 @@ export const ROUTES = {
     students: "/director/alumnos",
     studentHistory: (studentId: string) =>
       `/director/alumnos/${encodeURIComponent(studentId)}/historial`,
+    teachers: "/director/docentes",
+    directors: "/director/directivos",
     periods: "/director/periodos",
     offeringGrades: (offeringId: string) =>
       `/director/ofertas/${encodeURIComponent(offeringId)}`,
@@ -47,12 +52,14 @@ const DIRECTOR_ITEMS: NavItem[] = [
   { label: "Inicio", to: ROUTES.director.dashboard, icon: LayoutDashboard, end: true },
   { label: "Carreras", to: ROUTES.director.careers, icon: BookOpen },
   { label: "Alumnos", to: ROUTES.director.students, icon: Users },
+  { label: "Docentes", to: ROUTES.director.teachers, icon: UserCheck },
   { label: "Períodos y ofertas", to: ROUTES.director.periods, icon: CalendarRange },
 ];
 
 export const NAV_ITEMS: Record<RoleLevel, NavItem[]> = {
   [RoleLevel.SUPER_ADMIN]: [
     ...DIRECTOR_ITEMS,
+    { label: "Directivos", to: ROUTES.director.directors, icon: ShieldCheck },
     { label: "Institución", to: ROUTES.director.institution, icon: Building2 },
   ],
   [RoleLevel.DIRECTIVO]: DIRECTOR_ITEMS,
