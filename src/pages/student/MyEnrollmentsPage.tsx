@@ -12,7 +12,12 @@ import { PrintPreviewModal } from "../../components/PrintPreviewModal/PrintPrevi
 import { EnrollmentReceiptDocument } from "../../components/PrintDocuments/EnrollmentReceiptDocument";
 import { useMyEnrollments } from "../../hooks/useMyEnrollments";
 import { formatDateTime } from "../../utils/date.utils";
-import { MODALITY_LABELS, PERIOD_TYPE_LABELS, formatGrade } from "../../utils/labels.utils";
+import {
+  ENROLLMENT_RESULT_LABELS,
+  MODALITY_LABELS,
+  PERIOD_TYPE_LABELS,
+  formatGrade,
+} from "../../utils/labels.utils";
 import type { IEnrollment } from "../../interfaces/enrollment.interface";
 
 export function MyEnrollmentsPage() {
@@ -45,12 +50,17 @@ export function MyEnrollmentsPage() {
       key: "instance",
       header: "Instancia",
       nowrap: true,
-      render: (e) =>
-        e.offering.period.type === "FINAL"
-          ? `Final · ${MODALITY_LABELS[e.modality]}`
-          : PERIOD_TYPE_LABELS[e.offering.period.type],
+      render: (e) => (
+        <CellStack
+          primary={
+            e.offering.period.type === "FINAL"
+              ? `Final · ${MODALITY_LABELS[e.modality]}`
+              : PERIOD_TYPE_LABELS[e.offering.period.type]
+          }
+          secondary={e.offering.examDate ? formatDateTime(e.offering.examDate) : undefined}
+        />
+      ),
     },
-    { key: "examDate", header: "Examen", nowrap: true, render: (e) => formatDateTime(e.offering.examDate) },
     {
       key: "status",
       header: "Estado",
@@ -58,12 +68,24 @@ export function MyEnrollmentsPage() {
       render: (e) => <StatusBadge status={e.status} size="sm" />,
     },
     {
-      key: "result",
-      header: "Resultado",
+      key: "evaluation",
+      header: "Evaluación",
       nowrap: true,
-      render: (e) => (e.result ? <StatusBadge status={e.result} size="sm" /> : "—"),
+      render: (e) =>
+        e.result ? (
+          <StatusBadge
+            status={e.result}
+            label={
+              e.grade !== null
+                ? `${ENROLLMENT_RESULT_LABELS[e.result]} · ${formatGrade(e.grade)}`
+                : ENROLLMENT_RESULT_LABELS[e.result]
+            }
+            size="sm"
+          />
+        ) : (
+          "—"
+        ),
     },
-    { key: "grade", header: "Nota", align: "center", nowrap: true, render: (e) => formatGrade(e.grade) },
     {
       key: "actions",
       header: "Acciones",
