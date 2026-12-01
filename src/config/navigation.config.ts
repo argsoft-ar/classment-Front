@@ -24,6 +24,7 @@ export const ROUTES = {
     careerSubjects: (careerId: string) =>
       `/director/carreras/${encodeURIComponent(careerId)}/materias`,
     students: "/director/alumnos",
+    studentImport: "/director/alumnos/importar",
     studentHistory: (studentId: string) =>
       `/director/alumnos/${encodeURIComponent(studentId)}/historial`,
     teachers: "/director/docentes",

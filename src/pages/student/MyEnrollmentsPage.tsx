@@ -4,6 +4,7 @@ import { Stack } from "../../components/Stack/Stack";
 import { Callout } from "../../components/Callout/Callout";
 import { FilterBar } from "../../components/FilterBar/FilterBar";
 import { Table, type TableColumn } from "../../components/Table/Table";
+import { CellStack } from "../../components/CellStack/CellStack";
 import { StatusBadge } from "../../components/StatusBadge/StatusBadge";
 import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
 import { ConfirmModal } from "../../components/ConfirmModal/ConfirmModal";
@@ -33,10 +34,22 @@ export function MyEnrollmentsPage() {
   } = useMyEnrollments();
 
   const columns: TableColumn<IEnrollment>[] = [
-    { key: "subject", header: "Materia", render: (e) => e.offering.subject.name },
-    { key: "type", header: "Tipo", nowrap: true, render: (e) => PERIOD_TYPE_LABELS[e.offering.period.type] },
-    { key: "period", header: "Período", render: (e) => e.offering.period.name },
-    { key: "modality", header: "Modalidad", nowrap: true, render: (e) => MODALITY_LABELS[e.modality] },
+    {
+      key: "subject",
+      header: "Materia y período",
+      render: (e) => (
+        <CellStack primary={e.offering.subject.name} secondary={e.offering.period.name} />
+      ),
+    },
+    {
+      key: "instance",
+      header: "Instancia",
+      nowrap: true,
+      render: (e) =>
+        e.offering.period.type === "FINAL"
+          ? `Final · ${MODALITY_LABELS[e.modality]}`
+          : PERIOD_TYPE_LABELS[e.offering.period.type],
+    },
     { key: "examDate", header: "Examen", nowrap: true, render: (e) => formatDateTime(e.offering.examDate) },
     {
       key: "status",

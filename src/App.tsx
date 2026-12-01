@@ -9,6 +9,7 @@ import { DirectorDashboardPage } from "./pages/director/DirectorDashboardPage";
 import { CareersPage } from "./pages/director/CareersPage";
 import { CareerSubjectsPage } from "./pages/director/CareerSubjectsPage";
 import { StudentsPage } from "./pages/director/StudentsPage";
+import { StudentImportPage } from "./pages/director/StudentImportPage";
 import { StudentHistoryPage } from "./pages/director/StudentHistoryPage";
 import { TeachersPage } from "./pages/director/TeachersPage";
 import { DirectorsPage } from "./pages/director/DirectorsPage";
@@ -47,6 +48,7 @@ export default function App() {
           <Route path={ROUTES.director.careers} element={<CareersPage />} />
           <Route path="/director/carreras/:careerId/materias" element={<CareerSubjectsPage />} />
           <Route path={ROUTES.director.students} element={<StudentsPage />} />
+          <Route path={ROUTES.director.studentImport} element={<StudentImportPage />} />
           <Route path="/director/alumnos/:studentId/historial" element={<StudentHistoryPage />} />
           <Route path={ROUTES.director.teachers} element={<TeachersPage />} />
           <Route path={ROUTES.director.periods} element={<PeriodsPage />} />

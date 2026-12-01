@@ -1,8 +1,10 @@
+import { useNavigate } from "react-router-dom";
+import { Upload } from "lucide-react";
 import { Header } from "../../components/Header/Header";
 import { Breadcrumbs } from "../../components/Breadcrumbs/Breadcrumbs";
 import { Stack } from "../../components/Stack/Stack";
 import { Table, type TableColumn } from "../../components/Table/Table";
-import { Button } from "../../components/Button/Button";
+import { CellStack } from "../../components/CellStack/CellStack";
 import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
 import { Callout } from "../../components/Callout/Callout";
 import { FilterBar } from "../../components/FilterBar/FilterBar";
@@ -18,6 +20,7 @@ import { USER_STATUS_BADGE } from "../../utils/status.utils";
 import type { IUserPublic } from "../../interfaces/user.interface";
 
 export function StudentsPage() {
+  const navigate = useNavigate();
   const {
     students,
     totalCount,
@@ -37,14 +40,28 @@ export function StudentsPage() {
   } = useStudentsManagement();
 
   const columns: TableColumn<IUserPublic>[] = [
-    { key: "name", header: "Alumno", render: (s) => `${s.lastName}, ${s.firstName}` },
-    { key: "dni", header: "DNI", nowrap: true },
-    { key: "email", header: "Email" },
+    {
+      key: "name",
+      header: "Alumno",
+      render: (s) => (
+        <CellStack
+          primary={`${s.lastName}, ${s.firstName}`}
+          secondary={`DNI ${s.dni} · ${s.email}`}
+        />
+      ),
+    },
     {
       key: "career",
-      header: "Carrera y cohorte",
+      header: "Carrera",
       render: (s) =>
-        s.careers[0] ? `${s.careers[0].careerName} (${s.careers[0].cohortYear})` : "—",
+        s.careers[0] ? (
+          <CellStack
+            primary={s.careers[0].careerName}
+            secondary={`Cohorte ${s.careers[0].cohortYear}`}
+          />
+        ) : (
+          "—"
+        ),
     },
     {
       key: "status",
@@ -113,7 +130,24 @@ export function StudentsPage() {
       <Header
         title="Alumnos"
         subtitle="Legajos de alumnos, gestión de credenciales y carga de historial previo"
-        actions={<Button label="Nuevo alumno" onClick={openCreate} />}
+        actions={
+          <ButtonGroup
+            align="end"
+            nowrap
+            actions={[
+              {
+                label: "Importar CSV",
+                icon: Upload,
+                variant: "secondary",
+                onClick: () => navigate(ROUTES.director.studentImport),
+              },
+              {
+                label: "Nuevo alumno",
+                onClick: openCreate,
+              },
+            ]}
+          />
+        }
       />
       {error && <Callout variant="danger" message={error} />}
       <Stack direction="row" gap="md" align="center" justify="between" wrap>
