@@ -22,9 +22,27 @@ export interface StudentImportConfigProps {
   onCopied?: () => void;
 }
 
-const PASSWORD_MODE_OPTIONS: SelectOption[] = [
-  { value: "INVITED", label: "Invitado (sin contraseña; activar luego)" },
-  { value: "COMMON", label: "Definir contraseña inicial común para todo el lote" },
+interface ModeCardOption {
+  mode: ImportPasswordMode;
+  title: string;
+  description: string;
+  recommended?: boolean;
+}
+
+const MODE_CARDS: ModeCardOption[] = [
+  {
+    mode: "COMMON",
+    title: "Asignar contraseña inicial común",
+    description:
+      "Los alumnos quedan Activos y pueden ingresar directo con esa clave (luego la cambian desde Mi cuenta).",
+    recommended: true,
+  },
+  {
+    mode: "INVITED",
+    title: "Dejar cuentas sin contraseña",
+    description:
+      "Se crean como «Sin contraseña» y Dirección define la clave de cada alumno más adelante.",
+  },
 ];
 
 export function StudentImportConfig({
@@ -65,44 +83,65 @@ export function StudentImportConfig({
   };
 
   return (
-    <div className={styles.grid}>
-      <Select
-        name="importCareerId"
-        label="Carrera destino"
-        value={careerId}
-        options={careerOptions}
-        placeholder="Seleccionar carrera..."
-        disabled={disabled}
-        onChange={onCareerChange}
-      />
-
-      <div className={styles.fieldGroup}>
-        <label className={styles.label} htmlFor={cohortId}>
-          Cohorte por defecto (año de ingreso)
-        </label>
-        <input
-          id={cohortId}
-          type="number"
-          min={1990}
-          max={2100}
-          className={styles.input}
-          value={defaultCohortYear}
-          onChange={(e) => onCohortChange(e.target.value)}
+    <div className={styles.stack}>
+      <div className={styles.grid}>
+        <Select
+          name="importCareerId"
+          label="Carrera destino"
+          value={careerId}
+          options={careerOptions}
+          placeholder="Seleccionar carrera..."
           disabled={disabled}
+          onChange={onCareerChange}
         />
-        <span className={styles.hint}>
-          Se usa cuando el CSV no trae la columna «cohorte» o está vacía.
-        </span>
+
+        <div className={styles.fieldGroup}>
+          <label className={styles.label} htmlFor={cohortId}>
+            Año de ingreso por defecto
+          </label>
+          <input
+            id={cohortId}
+            type="number"
+            min={1990}
+            max={2100}
+            className={styles.input}
+            value={defaultCohortYear}
+            onChange={(e) => onCohortChange(e.target.value)}
+            disabled={disabled}
+          />
+          <span className={styles.hint}>
+            Se usa si la planilla no incluye año de ingreso o tiene celdas vacías.
+          </span>
+        </div>
       </div>
 
-      <Select
-        name="importPasswordMode"
-        label="Acceso inicial de las cuentas"
-        value={passwordMode}
-        options={PASSWORD_MODE_OPTIONS}
-        disabled={disabled}
-        onChange={(v) => onPasswordModeChange(v as ImportPasswordMode)}
-      />
+      <div className={styles.fieldGroup}>
+        <span className={styles.label}>¿Cómo ingresan estos alumnos?</span>
+        <div className={styles.modeGrid} role="radiogroup" aria-label="Modo de acceso inicial">
+          {MODE_CARDS.map((card) => {
+            const selected = passwordMode === card.mode;
+            return (
+              <button
+                key={card.mode}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                disabled={disabled}
+                className={`${styles.modeCard} ${selected ? styles.modeCardActive : ""}`.trim()}
+                onClick={() => onPasswordModeChange(card.mode)}
+              >
+                <div className={styles.modeCardHeader}>
+                  <span className={styles.modeCardTitle}>{card.title}</span>
+                  {card.recommended && (
+                    <span className={styles.recommendedTag}>Recomendado</span>
+                  )}
+                </div>
+                <span className={styles.modeCardDesc}>{card.description}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {passwordMode === "COMMON" && (
         <div className={styles.fieldGroup}>
@@ -152,13 +191,7 @@ export function StudentImportConfig({
               />
             )}
           </div>
-          {passwordError ? (
-            <span className={styles.errorText}>{passwordError}</span>
-          ) : (
-            <span className={styles.hint}>
-              Las cuentas importadas quedarán Activas y cada alumno podrá cambiar su clave desde Mi cuenta.
-            </span>
-          )}
+          {passwordError && <span className={styles.errorText}>{passwordError}</span>}
         </div>
       )}
     </div>

@@ -8,7 +8,6 @@ import {
   REQUIRED_STATUS_LABELS,
   SCOPE_LABELS,
   toOptions,
-  yearLabel,
 } from "../utils/labels.utils";
 import type { ISubjectSummary } from "../interfaces/subject.interface";
 import type {
@@ -16,7 +15,6 @@ import type {
   RequiredStatus,
   ISubjectCorrelatives,
 } from "../interfaces/correlative.interface";
-import type { FormField } from "../components/Form/Form";
 import type { TagItem } from "../components/TagList/TagList";
 
 type CorrelativeFormValues = {
@@ -39,7 +37,7 @@ const REQUIRED_STATUSES = toOptions(REQUIRED_STATUS_LABELS);
 function validateCorrelative(values: CorrelativeFormValues): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!values.requiredSubjectId) errors.requiredSubjectId = "Seleccioná la materia requerida";
-  if (!values.appliesTo) errors.appliesTo = "Seleccioná a qué aplica";
+  if (!values.appliesTo) errors.appliesTo = "Seleccioná si aplica para cursar o rendir final";
   if (!values.requiredStatus) errors.requiredStatus = "Seleccioná el estado requerido";
   return errors;
 }
@@ -90,29 +88,6 @@ export function useCorrelativesEditor(subjects: ISubjectSummary[], onChanged: ()
     onChanged();
   }, [reload, onChanged]);
 
-  const fields: FormField[] = [
-    {
-      name: "requiredSubjectId",
-      label: "Materia requerida",
-      type: "select",
-      required: true,
-      options: subjects
-        .filter((s) => s.id !== subjectId)
-        .map((s) => ({
-          value: s.id,
-          label: `${s.name} (${yearLabel(s.yearLevel)})`,
-        })),
-    },
-    { name: "appliesTo", label: "Aplica a", type: "select", required: true, options: SCOPES },
-    {
-      name: "requiredStatus",
-      label: "Estado requerido",
-      type: "select",
-      required: true,
-      options: REQUIRED_STATUSES,
-    },
-  ];
-
   const onSubmit = handleSubmit(async (values) => {
     if (!subjectId || !isScope(values.appliesTo) || !isRequiredStatus(values.requiredStatus)) {
       return;
@@ -153,6 +128,14 @@ export function useCorrelativesEditor(subjects: ISubjectSummary[], onChanged: ()
     tone: "info",
   }));
 
+  const candidateSubjects = subjects
+    .filter((s) => s.id !== subjectId)
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      yearLevel: s.yearLevel,
+    }));
+
   return {
     isOpen: subjectId !== null,
     title: subject ? `Correlatividades de ${subject.name}` : "Correlatividades",
@@ -164,14 +147,14 @@ export function useCorrelativesEditor(subjects: ISubjectSummary[], onChanged: ()
     error,
     deletingId,
     remove: (rule: CorrelativeRow) => void remove(rule),
-    form: {
-      fields,
+    sentenceForm: {
+      targetSubjectName: subject?.name ?? "",
+      subjects: candidateSubjects,
       values: form.values,
       errors: form.errors,
       onChange: form.handleChange,
       onSubmit,
       isLoading: isSaving,
-      submitLabel: "Agregar correlatividad",
     },
   };
 }

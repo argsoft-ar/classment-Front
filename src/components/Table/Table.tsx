@@ -32,8 +32,8 @@ export interface TableProps<T extends object> {
   /** Descripción accesible de la tabla (oculta visualmente) */
   caption?: string;
   /**
-   * Alto máximo del contenedor con scroll (número = px). Por defecto 600px.
-   * El encabezado queda fijo (sticky) en modo tabla.
+   * Alto máximo del contenedor con scroll vertical (opt-in, número = px).
+   * Cuando se omite, la tabla crece naturalmente sin doble barra de scroll.
    */
   maxHeight?: number | string;
 }
@@ -59,17 +59,17 @@ export function Table<T extends object>({
   const alignClass = (align: TableColumn<T>["align"]) =>
     align && align !== "left" ? styles[`align--${align}`] : "";
 
-  const wrapperStyle: TableStyle | undefined =
-    maxHeight === undefined
-      ? undefined
-      : {
-          "--table-max-height":
-            typeof maxHeight === "number" ? `${maxHeight}px` : maxHeight,
-        };
+  const isScrollableY = maxHeight !== undefined;
+  const wrapperStyle: TableStyle | undefined = isScrollableY
+    ? {
+        "--table-max-height":
+          typeof maxHeight === "number" ? `${maxHeight}px` : maxHeight,
+      }
+    : undefined;
 
   return (
     <div
-      className={styles.wrapper}
+      className={`${styles.wrapper} ${isScrollableY ? styles.wrapperScrollable : ""}`.trim()}
       style={wrapperStyle}
       role="region"
       aria-label={caption ?? "Tabla de datos"}

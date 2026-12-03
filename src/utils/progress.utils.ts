@@ -12,10 +12,30 @@ import { ORIGIN_LABELS, yearLabel } from "./labels.utils";
 /** Maps the backend summary (already computed server-side) to ProgressSummary items. */
 export function buildProgressItems(summary: IProgressSummary): ProgressItem[] {
   return [
-    { label: "Aprobadas", value: summary.aprobadas, status: "APROBADA" },
-    { label: "Regularizadas", value: summary.regularizadas, status: "REGULARIZADA" },
-    { label: "Cursando", value: summary.cursando, status: "CURSANDO" },
-    { label: "Pendientes", value: summary.pendientes, status: "SIN_CURSAR" },
+    {
+      label: "Aprobadas",
+      value: summary.aprobadas,
+      status: "APROBADA",
+      hint: "Acreditadas en tu plan",
+    },
+    {
+      label: "Regularizadas",
+      value: summary.regularizadas,
+      status: "REGULARIZADA",
+      hint: "Listas para rendir final",
+    },
+    {
+      label: "Cursando",
+      value: summary.cursando,
+      status: "CURSANDO",
+      hint: "En curso actualmente",
+    },
+    {
+      label: "Pendientes",
+      value: summary.pendientes,
+      status: "SIN_CURSAR",
+      hint: "Aún sin aprobar",
+    },
   ];
 }
 

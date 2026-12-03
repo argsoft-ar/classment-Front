@@ -9,25 +9,52 @@
 
 .card {
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-2xl);
-  box-shadow: var(--shadow-xl);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 
 .cardHeader {
-  padding: var(--space-8) var(--space-8) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-6) var(--space-4);
   border-bottom: 1px solid var(--color-border);
-  background-color: var(--color-bg);
+  background-color: var(--color-surface-subtle);
+}
+
+@media (min-width: 641px) {
+  .cardHeader {
+    padding: var(--space-8) var(--space-8) var(--space-4);
+  }
+}
+
+.emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-xl);
+  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 .title {
   font-size: var(--font-size-2xl);
   font-weight: 700;
   color: var(--color-text-primary);
-  margin: 0 0 var(--space-1);
+  margin: 0;
 }
 
 .subtitle {
@@ -37,5 +64,21 @@
 }
 
 .body {
-  padding: var(--space-6) var(--space-8) var(--space-8);
+  padding: var(--space-6);
+}
+
+@media (min-width: 641px) {
+  .body {
+    padding: var(--space-6) var(--space-8);
+  }
+}
+
+.footer {
+  padding: 0 var(--space-6) var(--space-6);
+}
+
+@media (min-width: 641px) {
+  .footer {
+    padding: 0 var(--space-8) var(--space-8);
+  }
 }

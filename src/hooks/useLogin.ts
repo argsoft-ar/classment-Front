@@ -20,20 +20,21 @@ export const LOGIN_FIELDS: FormField[] = [
     type: "email",
     placeholder: "usuario@institucion.edu.ar",
     required: true,
+    helperText: "Usá el email con el que te registraron en el instituto.",
   },
   {
     name: "password",
     label: "Contraseña",
     type: "password",
-    placeholder: "••••••••",
+    placeholder: "Ingresá tu clave",
     required: true,
   },
 ];
 
 function validateLogin(values: LoginFields): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (!values.email) errors.email = "El correo es requerido";
-  if (!values.password) errors.password = "La contraseña es requerida";
+  if (!values.email) errors.email = "Ingresá tu correo electrónico";
+  if (!values.password) errors.password = "Ingresá tu contraseña";
   return errors;
 }
 
@@ -57,12 +58,12 @@ export function useLogin() {
       setAttempts(0);
       setIsLocked(true);
       setTimeout(() => setIsLocked(false), LOCKOUT_DURATION_MS);
-      notify("Demasiados intentos fallidos. Espere 30 segundos.", "error");
+      notify("Demasiados intentos fallidos. Esperá 30 segundos antes de volver a intentar.", "error");
       return;
     }
     setAttempts(next);
     // Generic message: do not reflect backend details for auth failures.
-    notify("Credenciales inválidas. Verifique sus datos.", "error");
+    notify("El correo o la contraseña no son correctos. Revisá tus datos.", "error");
   }, [attempts, notify]);
 
   const onValid = useCallback(
@@ -73,7 +74,7 @@ export function useLogin() {
         const result = await authService.login(values);
         const decoded = login(result.token);
         if (!decoded) {
-          notify("No se pudo iniciar sesión. Intente nuevamente.", "error");
+          notify("No pudimos iniciar sesión. Intentá nuevamente.", "error");
           return;
         }
         setAttempts(0);
@@ -85,7 +86,7 @@ export function useLogin() {
         } else if (err instanceof ApiError && (err.status === 401 || err.status === 400)) {
           registerFailure();
         } else {
-          notify(getErrorMessage(err, "Error de conexión. Intente nuevamente."), "error");
+          notify(getErrorMessage(err, "Error de conexión. Intentá nuevamente."), "error");
         }
       } finally {
         setIsLoading(false);

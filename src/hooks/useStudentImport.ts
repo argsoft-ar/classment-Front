@@ -39,7 +39,7 @@ export function useStudentImport() {
 
   const [selectedCareerId, setSelectedCareerId] = useState("");
   const [defaultCohortYear, setDefaultCohortYear] = useState(String(CURRENT_YEAR));
-  const [passwordMode, setPasswordMode] = useState<ImportPasswordMode>("INVITED");
+  const [passwordMode, setPasswordMode] = useState<ImportPasswordMode>("COMMON");
   const [initialPassword, setInitialPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
@@ -124,7 +124,7 @@ export function useStudentImport() {
       }
       const cohort = parseValidCohort(defaultCohortYear);
       if (cohort === null) {
-        setParseError("Ingresá una cohorte por defecto válida (1990–2100).");
+        setParseError("Ingresá un año de ingreso por defecto válido (1990–2100).");
         return;
       }
       await runDryRun(parsed.rows, careerId, cohort);
@@ -179,7 +179,7 @@ export function useStudentImport() {
       return;
     }
     if (parseValidCohort(defaultCohortYear) === null) {
-      notify("Ingresá una cohorte por defecto válida (1990–2100).", "error");
+      notify("Ingresá un año de ingreso por defecto válido (1990–2100).", "error");
       return;
     }
     if (passwordMode === "COMMON") {
@@ -199,7 +199,7 @@ export function useStudentImport() {
     const accessSummary =
       passwordMode === "COMMON"
         ? "quedarán Activos con la contraseña inicial común definida"
-        : "quedarán en estado Invitado (sin contraseña)";
+        : "quedarán en estado «Sin contraseña» para activar luego";
 
     confirm.request({
       title: "Confirmar importación masiva",

@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { useAsyncData } from "./useAsyncData";
+import { useAuth } from "./useAuth";
 import { useNotify } from "./useNotify";
 import { useConfirm } from "./useConfirm";
 import { offeringsService } from "../services/offerings.service";
@@ -15,6 +16,7 @@ import type {
   IEnrollmentValidationResult,
   IRejectionReason,
 } from "../interfaces/correlative.interface";
+import type { IEnrollment } from "../interfaces/enrollment.interface";
 import type { PeriodType } from "../interfaces/enrollment-period.interface";
 import type { FilterBarGroup } from "../components/FilterBar/FilterBar";
 import type {
@@ -40,12 +42,35 @@ type StatusFilter = "ALL" | "AVAILABLE" | "ENROLLED" | "BLOCKED" | "COMPLETED";
 
 const MODALITIES: EnrollmentModality[] = ["REGULAR", "LIBRE"];
 
+const MODALITY_DESCRIPTIONS: Record<EnrollmentModality, string> = {
+  REGULAR: "Regular: ya cursaste y aprobaste la cursada.",
+  LIBRE: "Libre: rendís sin cursada previa.",
+};
+
+const PRIORITY_BY_STATE: Record<OfferingRowVisualState, number> = {
+  AVAILABLE: 0,
+  ENROLLED: 1,
+  BLOCKED: 2,
+  CURSANDO: 3,
+  ALREADY_REGULARIZED: 4,
+  ALREADY_APPROVED: 5,
+};
+
 function isModality(value: string): value is EnrollmentModality {
   return MODALITIES.some((m) => m === value);
 }
 
 function teacherName(o: IAvailableOffering): string | undefined {
   return o.teacher ? `${o.teacher.firstName} ${o.teacher.lastName}` : undefined;
+}
+
+function resolveDefaultModality(o: IAvailableOffering): EnrollmentModality {
+  if (o.period.type !== "FINAL") return "REGULAR";
+  const regularAllowed = o.validationByModality.REGULAR?.allowed ?? false;
+  const libreAllowed = o.validationByModality.LIBRE?.allowed ?? false;
+  if (regularAllowed && !libreAllowed) return "REGULAR";
+  if (libreAllowed && !regularAllowed) return "LIBRE";
+  return o.modality;
 }
 
 function summarizeCorrelatives(reasons: IRejectionReason[]): string {
@@ -113,8 +138,8 @@ function classifyOffering(
     return {
       visualState: "BLOCKED",
       summaryHint: libreAllowed
-        ? "Requiere cursada regularizada · Libre habilitada"
-        : "Requiere cursada regularizada (probá Libre)",
+        ? "No la regularizaste · Podés anotarte en modalidad Libre"
+        : "Necesitás cursada regularizada",
     };
   }
 
@@ -141,9 +166,16 @@ function matchesStatusFilter(state: OfferingRowVisualState, filter: StatusFilter
 }
 
 export function useEnrollmentOffers() {
+  const { profile, institution } = useAuth();
   const notify = useNotify();
   const confirm = useConfirm();
-  const loader = useCallback(() => offeringsService.getAvailable(), []);
+  const loader = useCallback(async () => {
+    const [offerings, myEnrollments] = await Promise.all([
+      offeringsService.getAvailable(),
+      enrollmentsService.getMine().catch(() => [] as IEnrollment[]),
+    ]);
+    return { offerings, myEnrollments };
+  }, []);
   const { data, isLoading, error, reload } = useAsyncData(loader);
   const [activeTab, setActiveTab] = useState<PeriodType>("CURSADA");
   const [yearFilter, setYearFilter] = useState<string>("ALL");
@@ -151,17 +183,19 @@ export function useEnrollmentOffers() {
   const [modalityById, setModalityById] = useState<Record<string, EnrollmentModality>>({});
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [rejection, setRejection] = useState<RejectionState | null>(null);
+  const [receiptEnrollment, setReceiptEnrollment] = useState<IEnrollment | null>(null);
 
-  const offerings = data ?? [];
+  const offerings = data?.offerings ?? [];
+  const myEnrollments = data?.myEnrollments ?? [];
   const selectedModality = (o: IAvailableOffering): EnrollmentModality =>
-    o.period.type === "FINAL" ? (modalityById[o.id] ?? o.modality) : "REGULAR";
+    modalityById[o.id] ?? resolveDefaultModality(o);
 
   const enroll = async (o: IAvailableOffering) => {
     setPendingId(o.id);
     try {
       await enrollmentsService.create({ offeringId: o.id, modality: selectedModality(o) });
       const kind = o.period.type === "FINAL" ? `mesa de ${o.subject.name}` : o.subject.name;
-      notify(`Inscripción confirmada: ${kind}`, "success");
+      notify(`¡Listo! Quedaste anotado/a en ${kind}.`, "success");
       reload();
     } catch (err) {
       const result = getRejection(err);
@@ -201,6 +235,9 @@ export function useEnrollmentOffers() {
     const modality = selectedModality(o);
     const validation = (isFinal ? o.validationByModality[modality] : undefined) ?? o.validation;
     const { visualState, summaryHint } = classifyOffering(o, modality, validation);
+    const activeEnrollment = o.activeEnrollmentId
+      ? myEnrollments.find((e) => e.id === o.activeEnrollmentId)
+      : undefined;
 
     return {
       id: o.id,
@@ -208,19 +245,25 @@ export function useEnrollmentOffers() {
       yearLevel: o.subject.yearLevel,
       type: o.period.type,
       visualState,
+      statusLabel: o.activeEnrollmentId ? "✓ Inscripto/a" : undefined,
       summaryHint,
+      reasons: validation.reasons,
       examDate: o.examDate ?? undefined,
       teacherName: teacherName(o),
       enrolled: o.activeEnrollmentId !== null,
       isLoading: pendingId === o.id,
       onEnroll: () => void enroll(o),
       onDrop: () => drop(o),
-      enrollLabel: isFinal ? `Inscribirme (${MODALITY_LABELS[modality]})` : "Inscribirme",
+      onPrintReceipt: activeEnrollment
+        ? () => setReceiptEnrollment(activeEnrollment)
+        : undefined,
+      enrollLabel: isFinal ? `Anotarme (${MODALITY_LABELS[modality]})` : "Anotarme",
       ...(isFinal && {
         modality,
         modalityOptions: MODALITIES.map((m) => ({
           value: m,
           label: MODALITY_LABELS[m],
+          description: MODALITY_DESCRIPTIONS[m],
           allowed: o.validationByModality[m]?.allowed ?? false,
         })),
         onModalityChange: (value: string) => {
@@ -243,43 +286,52 @@ export function useEnrollmentOffers() {
     matchesStatusFilter(c.item.visualState, "COMPLETED"),
   ).length;
 
-  const filterGroups: FilterBarGroup[] = inTab.length > 0
-    ? [
-        ...(years.length > 1
-          ? [
+  const filterGroups: FilterBarGroup[] =
+    inTab.length > 0
+      ? [
+          ...(years.length > 1
+            ? [
+                {
+                  id: "year",
+                  label: "Año",
+                  value: yearFilter,
+                  onChange: setYearFilter,
+                  options: [
+                    { value: "ALL", label: "Todos", count: classified.length },
+                    ...years.map((y) => ({
+                      value: String(y),
+                      label: yearLabel(y),
+                      count: classified.filter((c) => c.offering.subject.yearLevel === y).length,
+                    })),
+                  ],
+                },
+              ]
+            : []),
+          {
+            id: "status",
+            label: "Estado",
+            value: statusFilter,
+            onChange: (value: string) => setStatusFilter(value as StatusFilter),
+            options: [
+              { value: "ALL", label: "Todas", count: classified.length },
               {
-                id: "year",
-                label: "Año",
-                value: yearFilter,
-                onChange: setYearFilter,
-                options: [
-                  { value: "ALL", label: "Todos", count: classified.length },
-                  ...years.map((y) => ({
-                    value: String(y),
-                    label: yearLabel(y),
-                    count: classified.filter((c) => c.offering.subject.yearLevel === y).length,
-                  })),
-                ],
+                value: "AVAILABLE",
+                label: "Disponibles para anotarme",
+                count: availableCount,
               },
-            ]
-          : []),
-        {
-          id: "status",
-          label: "Estado",
-          value: statusFilter,
-          onChange: (value: string) => setStatusFilter(value as StatusFilter),
-          options: [
-            { value: "ALL", label: "Todas", count: classified.length },
-            { value: "AVAILABLE", label: "Habilitadas", count: availableCount },
-            { value: "ENROLLED", label: "Inscriptas", count: enrolledCount },
-            { value: "BLOCKED", label: "Bloqueadas", count: blockedCount },
-            ...(completedCount > 0
-              ? [{ value: "COMPLETED", label: "Ya cursadas", count: completedCount }]
-              : []),
-          ],
-        },
-      ]
-    : [];
+              { value: "ENROLLED", label: "Ya inscripto/a", count: enrolledCount },
+              {
+                value: "BLOCKED",
+                label: "Con requisitos pendientes",
+                count: blockedCount,
+              },
+              ...(completedCount > 0
+                ? [{ value: "COMPLETED", label: "Ya cursadas", count: completedCount }]
+                : []),
+            ],
+          },
+        ]
+      : [];
 
   const filtered = classified.filter(({ offering, item }) => {
     const matchesYear =
@@ -311,7 +363,10 @@ export function useEnrollmentOffers() {
   for (const section of sections) {
     section.groups.sort((a, b) => a.yearLevel - b.yearLevel);
     for (const group of section.groups) {
-      group.items.sort((a, b) => a.subjectName.localeCompare(b.subjectName, "es"));
+      group.items.sort((a, b) => {
+        const diff = PRIORITY_BY_STATE[a.visualState] - PRIORITY_BY_STATE[b.visualState];
+        return diff !== 0 ? diff : a.subjectName.localeCompare(b.subjectName, "es");
+      });
     }
   }
 
@@ -352,9 +407,15 @@ export function useEnrollmentOffers() {
     sections,
     emptyTitle:
       activeTab === "FINAL" ? "No hay mesas de final abiertas" : "No hay cursadas abiertas",
+    receiptModal: {
+      enrollment: receiptEnrollment,
+      student: profile ?? undefined,
+      institution: institution ?? undefined,
+      onClose: () => setReceiptEnrollment(null),
+    },
     rejectionModal: {
       isOpen: rejection !== null,
-      title: "Inscripción rechazada",
+      title: "Requisitos pendientes",
       subjectName: rejection?.subjectName ?? "",
       reasons: rejection?.reasons ?? [],
       onClose: () => setRejection(null),

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAsyncData } from "./useAsyncData";
 import { useConfirm } from "./useConfirm";
 import { useModalForm } from "./useModalForm";
@@ -44,6 +44,11 @@ const INITIAL_VALUES: StudentFormValues = {
   password: "",
 };
 
+function parseInitialStatus(raw: string | null): UserStatusFilter {
+  if (raw === "INVITED" || raw === "ACTIVE" || raw === "INACTIVE") return raw;
+  return "ALL";
+}
+
 function validateStudent(values: StudentFormValues, isEditing: boolean): Record<string, string> {
   const errors = validateBaseUser(values, isEditing);
   if (!isEditing) {
@@ -66,10 +71,13 @@ async function loadStudentsData() {
 
 export function useStudentsManagement() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const notify = useNotify();
   const confirm = useConfirm();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>("ALL");
+  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>(() =>
+    parseInitialStatus(searchParams.get("estado")),
+  );
   const [careerFilter, setCareerFilter] = useState("ALL");
 
   const { data, isLoading, error, reload } = useAsyncData(loadStudentsData);
@@ -131,15 +139,18 @@ export function useStudentsManagement() {
           },
           {
             name: "cohortYear",
-            label: "Año de ingreso (cohorte)",
+            label: "Año de ingreso",
             type: "number" as const,
             min: 1990,
             max: 2100,
+            helperText: "Año en que el alumno ingresó a esta carrera.",
           },
           {
             name: "password",
-            label: "Contraseña inicial (opcional: sin contraseña queda Invitado)",
+            label: "Contraseña inicial (opcional)",
             type: "password" as const,
+            helperText:
+              "Si la dejás vacía, el alumno quedará en estado «Sin contraseña» hasta que le asignes una.",
             autoComplete: "new-password",
           },
         ]

@@ -1,4 +1,4 @@
-/* Mobile: content sits below the fixed top bar. Desktop: offset by the fixed sidebar. */
+/* Mobile: content sits below the fixed top bar (and above fixed bottom nav when compact). Desktop: offset by fixed sidebar. */
 .layout {
   min-height: 100vh;
   display: flex;
@@ -6,6 +6,10 @@
   padding-top: var(--topbar-height);
   background-color: var(--color-bg);
   overflow-x: clip;
+}
+
+.layoutWithBottomNav {
+  padding-bottom: calc(var(--bottom-nav-height) + var(--space-2));
 }
 
 .main {
@@ -27,6 +31,11 @@
 @media (min-width: 768px) {
   .layout {
     padding-top: 0;
+    padding-bottom: 0;
     padding-left: var(--sidebar-width);
+  }
+
+  .layoutWithBottomNav {
+    padding-bottom: 0;
   }
 }

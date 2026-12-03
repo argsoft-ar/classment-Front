@@ -91,6 +91,7 @@
 .studentMeta {
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .controlCell {
@@ -98,17 +99,23 @@
   flex-direction: column;
   align-items: flex-end;
   gap: var(--space-1);
-  min-width: 10rem;
+  min-width: 10.5rem;
+}
+
+.gradeControls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .gradeInput {
-  width: 5.5rem;
-  min-height: 2.25rem;
+  width: 5.25rem;
+  min-height: 2.5rem;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   font-family: var(--font-family);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-base);
   font-weight: 600;
   text-align: center;
   color: var(--color-text-primary);
@@ -138,21 +145,56 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 15%, transparent);
 }
 
+.absentBtn {
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: var(--font-family);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.absentBtn:hover:not(:disabled) {
+  border-color: var(--color-text-secondary);
+  color: var(--color-text-primary);
+  background-color: var(--color-surface-subtle);
+}
+
+.absentBtnActive {
+  border-color: var(--color-warning);
+  background-color: color-mix(in srgb, var(--color-warning) 14%, var(--color-surface));
+  color: color-mix(in srgb, var(--color-warning) 80%, var(--color-text-primary));
+}
+
+.absentBtn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.absentBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .readOnlyGrade {
   font-weight: 700;
   font-size: var(--font-size-base);
   color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .readOnlyHint {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
-}
-
-.rowError {
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  color: var(--color-danger);
 }
 
 .modifiedTag {
@@ -163,7 +205,7 @@
 
 @media (min-width: 641px) {
   .wrapper {
-    overflow: auto;
+    overflow-x: auto;
     background-color: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);

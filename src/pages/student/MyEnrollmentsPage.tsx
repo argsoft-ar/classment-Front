@@ -48,16 +48,16 @@ export function MyEnrollmentsPage() {
     },
     {
       key: "instance",
-      header: "Instancia",
+      header: "Instancia y fecha",
       nowrap: true,
       render: (e) => (
         <CellStack
           primary={
             e.offering.period.type === "FINAL"
-              ? `Final · ${MODALITY_LABELS[e.modality]}`
+              ? `Mesa de final · ${MODALITY_LABELS[e.modality]}`
               : PERIOD_TYPE_LABELS[e.offering.period.type]
           }
-          secondary={e.offering.examDate ? formatDateTime(e.offering.examDate) : undefined}
+          secondary={e.offering.examDate ? `Examen: ${formatDateTime(e.offering.examDate)}` : undefined}
         />
       ),
     },
@@ -69,7 +69,7 @@ export function MyEnrollmentsPage() {
     },
     {
       key: "evaluation",
-      header: "Evaluación",
+      header: "Nota / Resultado",
       nowrap: true,
       render: (e) =>
         e.result ? (
@@ -77,13 +77,13 @@ export function MyEnrollmentsPage() {
             status={e.result}
             label={
               e.grade !== null
-                ? `${ENROLLMENT_RESULT_LABELS[e.result]} · ${formatGrade(e.grade)}`
+                ? `${ENROLLMENT_RESULT_LABELS[e.result]} · Nota ${formatGrade(e.grade)}`
                 : ENROLLMENT_RESULT_LABELS[e.result]
             }
             size="sm"
           />
         ) : (
-          "—"
+          "Pendiente"
         ),
     },
     {
@@ -124,7 +124,10 @@ export function MyEnrollmentsPage() {
 
   return (
     <Stack gap="lg">
-      <Header title="Mis inscripciones" subtitle="Historial de inscripciones a cursadas y finales" />
+      <Header
+        title="Mis comprobantes"
+        subtitle="Inscripciones activas, comprobantes para imprimir y calificaciones finales"
+      />
       {error && <Callout variant="danger" message={error} />}
       {hasAny && <FilterBar groups={filterGroups} />}
       <Table
@@ -132,11 +135,11 @@ export function MyEnrollmentsPage() {
         rows={enrollments}
         rowKey={(e) => e.id}
         isLoading={isLoading}
-        caption="Mis inscripciones"
+        caption="Mis comprobantes de inscripción"
         emptyMessage={
           hasAny
             ? "No hay inscripciones con el estado seleccionado."
-            : "Todavía no te inscribiste a ninguna cursada o mesa."
+            : "Todavía no te anotaste a ninguna cursada o mesa."
         }
       />
       <ConfirmModal {...confirmModal} />

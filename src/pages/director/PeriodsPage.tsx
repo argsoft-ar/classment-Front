@@ -1,30 +1,30 @@
 import { useNavigate } from "react-router-dom";
+import { ClipboardList, Pencil, Trash2 } from "lucide-react";
 import { Header } from "../../components/Header/Header";
 import { Breadcrumbs } from "../../components/Breadcrumbs/Breadcrumbs";
 import { Stack } from "../../components/Stack/Stack";
 import { Tabs } from "../../components/Tabs/Tabs";
 import { Table, type TableColumn } from "../../components/Table/Table";
+import { CellStack } from "../../components/CellStack/CellStack";
 import { Button } from "../../components/Button/Button";
-import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
+import { ActionMenu } from "../../components/ActionMenu/ActionMenu";
 import { Callout } from "../../components/Callout/Callout";
 import { FilterBar } from "../../components/FilterBar/FilterBar";
 import { Select } from "../../components/Select/Select";
 import { StatusBadge } from "../../components/StatusBadge/StatusBadge";
 import { PageSection } from "../../components/PageSection/PageSection";
+import { PeriodCards } from "../../components/PeriodCards/PeriodCards";
 import { FormModal } from "../../components/FormModal/FormModal";
 import { ConfirmModal } from "../../components/ConfirmModal/ConfirmModal";
 import { usePeriodsPage } from "../../hooks/usePeriodsPage";
-import type { PeriodRow } from "../../hooks/usePeriodsManagement";
 import { periodOptionLabel } from "../../hooks/useOfferingsManagement";
 import { ROUTES } from "../../config/navigation.config";
 import { formatDateTime } from "../../utils/date.utils";
 import {
-  PERIOD_TYPE_LABELS,
-  callLabel,
   formatOfferingEnrollmentCount,
+  formatPeriodTitle,
   yearLabel,
 } from "../../utils/labels.utils";
-import { PERIOD_STATE_BADGE } from "../../utils/period.utils";
 import type { IOffering } from "../../interfaces/offering.interface";
 
 export function PeriodsPage() {
@@ -32,73 +32,37 @@ export function PeriodsPage() {
   const page = usePeriodsPage();
   const { periods, offerings } = page;
 
-  const periodColumns: TableColumn<PeriodRow>[] = [
-    { key: "name", header: "Período" },
-    { key: "type", header: "Tipo", nowrap: true, render: (p) => PERIOD_TYPE_LABELS[p.type] },
-    { key: "academicYear", header: "Ciclo", align: "center", nowrap: true },
-    { key: "callNumber", header: "Llamado", nowrap: true, render: (p) => callLabel(p.callNumber) },
-    { key: "startsAt", header: "Apertura", nowrap: true, render: (p) => formatDateTime(p.startsAt) },
-    { key: "endsAt", header: "Cierre", nowrap: true, render: (p) => formatDateTime(p.endsAt) },
-    {
-      key: "state",
-      header: "Estado",
-      nowrap: true,
-      render: (p) => (
-        <StatusBadge
-          status={PERIOD_STATE_BADGE[p.state].status}
-          label={PERIOD_STATE_BADGE[p.state].label}
-          size="sm"
-        />
-      ),
-    },
-    {
-      key: "offerings",
-      header: "Ofertas",
-      align: "center",
-      nowrap: true,
-      render: (p) => p._count?.offerings ?? 0,
-    },
-    {
-      key: "actions",
-      header: "Acciones",
-      align: "right",
-      nowrap: true,
-      render: (p) => (
-        <ButtonGroup
-          align="end"
-          nowrap
-          actions={[
-            { label: "Ver ofertas", size: "sm", onClick: () => page.viewOfferings(p) },
-            {
-              label: p.isActive ? "Desactivar" : "Activar",
-              size: "sm",
-              variant: "secondary",
-              onClick: () => periods.toggleActive(p),
-            },
-          ]}
-        />
-      ),
-    },
-  ];
-
   const offeringColumns: TableColumn<IOffering>[] = [
-    { key: "subject", header: "Materia", render: (o) => o.subject.name },
-    { key: "year", header: "Año", nowrap: true, render: (o) => yearLabel(o.subject.yearLevel) },
-    { key: "period", header: "Período", render: (o) => periodOptionLabel(o.period) },
+    {
+      key: "subject",
+      header: "Materia",
+      render: (o) => (
+        <CellStack primary={o.subject.name} secondary={yearLabel(o.subject.yearLevel)} />
+      ),
+    },
+    {
+      key: "period",
+      header: "Período y fecha",
+      render: (o) => (
+        <CellStack
+          primary={periodOptionLabel(o.period)}
+          secondary={o.examDate ? `Mesa: ${formatDateTime(o.examDate)}` : undefined}
+        />
+      ),
+    },
     {
       key: "teacher",
       header: "Docente",
-      render: (o) => (o.teacher ? `${o.teacher.lastName}, ${o.teacher.firstName}` : "Sin asignar"),
-    },
-    {
-      key: "examDate",
-      header: "Examen",
-      nowrap: true,
-      render: (o) => formatDateTime(o.examDate),
+      render: (o) =>
+        o.teacher ? (
+          `${o.teacher.lastName}, ${o.teacher.firstName}`
+        ) : (
+          <StatusBadge status="REGULARIZADA" label="Sin docente asignado" size="sm" />
+        ),
     },
     {
       key: "enrolled",
-      header: "Inscriptos / Cupo",
+      header: "Inscriptos",
       align: "center",
       nowrap: true,
       render: (o) => {
@@ -112,90 +76,100 @@ export function PeriodsPage() {
       align: "right",
       nowrap: true,
       render: (o) => (
-        <ButtonGroup
-          align="end"
-          nowrap
-          actions={[
-            {
-              label: "Acta / Notas",
-              size: "sm",
-              variant: "secondary",
-              ariaLabel: `Abrir acta y notas de ${o.subject.name}`,
-              onClick: () => navigate(ROUTES.director.offeringGrades(o.id)),
-            },
-            {
-              label: "Editar",
-              size: "sm",
-              variant: "secondary",
-              ariaLabel: `Editar oferta de ${o.subject.name}`,
-              onClick: () => offerings.openEdit(o),
-            },
-            {
-              label: "Eliminar",
-              size: "sm",
-              variant: "danger",
-              ariaLabel: `Eliminar oferta de ${o.subject.name}`,
-              onClick: () => offerings.remove(o),
-            },
-          ]}
-        />
+        <Stack direction="row" gap="xs" align="center" justify="end">
+          <Button
+            label="Cargar notas"
+            icon={ClipboardList}
+            size="sm"
+            variant="secondary"
+            ariaLabel={`Cargar notas y ver acta de ${o.subject.name}`}
+            onClick={() => navigate(ROUTES.director.offeringGrades(o.id))}
+          />
+          <ActionMenu
+            ariaLabel={`Más acciones para ${o.subject.name}`}
+            items={[
+              {
+                id: "edit",
+                label: "Editar materia / mesa",
+                icon: Pencil,
+                onClick: () => offerings.openEdit(o),
+              },
+              {
+                id: "delete",
+                label: "Eliminar",
+                icon: Trash2,
+                variant: "danger",
+                onClick: () => offerings.remove(o),
+              },
+            ]}
+          />
+        </Stack>
       ),
     },
   ];
 
+  const selectedPeriodTitle = offerings.selectedFilterPeriod
+    ? `Materias y mesas · ${formatPeriodTitle(offerings.selectedFilterPeriod)}`
+    : "Materias y mesas";
+
   return (
     <Stack gap="lg">
       <Breadcrumbs
-        items={[{ label: "Inicio", href: ROUTES.director.dashboard }, { label: "Períodos y ofertas" }]}
+        items={[
+          { label: "Inicio", href: ROUTES.director.dashboard },
+          { label: "Inscripciones y mesas" },
+        ]}
       />
       <Header
-        title="Períodos de inscripción y ofertas"
-        subtitle="Cursadas, turnos de examen final (1° y 2° llamado) y mesas"
+        title="Inscripciones y mesas"
+        subtitle="Ventanas de inscripción a cursadas, turnos de examen final y actas de notas"
       />
 
       <Tabs
         tabs={page.tabs}
         activeId={page.activeTab}
         onChange={page.onTabChange}
-        ariaLabel="Períodos y ofertas"
+        ariaLabel="Inscripciones y mesas"
       >
         {page.activeTab === "periods" ? (
           <PageSection
-            title="Períodos"
-            description="Ventanas de inscripción a cursadas y a mesas de final."
+            title="Períodos de inscripción"
+            description="Abrí o programá fechas de inscripción para cursadas y mesas de examen."
             actions={<Button label="Nuevo período" onClick={periods.openCreate} />}
           >
-            {periods.error && <Callout variant="danger" message={periods.error} />}
-            <Table
-              columns={periodColumns}
-              rows={periods.periods}
-              rowKey={(p) => p.id}
-              isLoading={periods.isLoading}
-              caption="Períodos de inscripción"
-              emptyMessage="No hay períodos cargados."
-            />
+            <Stack gap="md">
+              {periods.error && <Callout variant="danger" message={periods.error} />}
+              <PeriodCards
+                periods={periods.periods}
+                isLoading={periods.isLoading}
+                onViewOfferings={page.viewOfferings}
+                onToggleActive={periods.toggleActive}
+              />
+            </Stack>
           </PageSection>
         ) : (
           <PageSection
-            title="Ofertas"
-            description="Materias ofrecidas en cada período, con docente y fecha de mesa."
+            title={selectedPeriodTitle}
+            description="Materias y mesas de examen ofrecidas, docente a cargo y planilla de calificaciones."
             actions={
               <Stack direction="row" gap="sm" align="end" wrap>
                 <Select {...offerings.filter} />
-                <Button label="Nueva oferta" onClick={offerings.openCreate} />
+                <Button label="Agregar materia / mesa" onClick={offerings.openCreate} />
               </Stack>
             }
           >
-            {offerings.error && <Callout variant="danger" message={offerings.error} />}
-            <FilterBar groups={offerings.yearFilterGroups} />
-            <Table
-              columns={offeringColumns}
-              rows={offerings.offerings}
-              rowKey={(o) => o.id}
-              isLoading={offerings.isLoading}
-              caption="Ofertas por período"
-              emptyMessage="No hay ofertas para el filtro seleccionado."
-            />
+            <Stack gap="md">
+              {offerings.error && <Callout variant="danger" message={offerings.error} />}
+              <FilterBar groups={offerings.yearFilterGroups} />
+              <Table
+                columns={offeringColumns}
+                rows={offerings.offerings}
+                rowKey={(o) => o.id}
+                isLoading={offerings.isLoading}
+                caption="Materias y mesas por período"
+                emptyMessage="No hay materias o mesas para los filtros seleccionados."
+              />
+            </Stack>
           </PageSection>
         )}
       </Tabs>

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAsyncData } from "./useAsyncData";
 import { useAuth } from "./useAuth";
 import { useConfirm } from "./useConfirm";
@@ -42,12 +43,20 @@ interface UseStaffManagementOptions {
   singularLabel: string;
 }
 
+function parseInitialStatus(raw: string | null): UserStatusFilter {
+  if (raw === "INVITED" || raw === "ACTIVE" || raw === "INACTIVE") return raw;
+  return "ALL";
+}
+
 export function useStaffManagement({ role, singularLabel }: UseStaffManagementOptions) {
   const { user: currentUser } = useAuth();
+  const [searchParams] = useSearchParams();
   const notify = useNotify();
   const confirm = useConfirm();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>("ALL");
+  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>(() =>
+    parseInitialStatus(searchParams.get("estado")),
+  );
 
   const fetcher = useCallback(() => usersService.getAll({ role }), [role]);
   const { data, isLoading, error, reload } = useAsyncData(fetcher);
@@ -76,8 +85,10 @@ export function useStaffManagement({ role, singularLabel }: UseStaffManagementOp
       ? [
           {
             name: "password",
-            label: "Contraseña inicial (opcional: sin contraseña queda Invitado)",
+            label: "Contraseña inicial (opcional)",
             type: "password" as const,
+            helperText:
+              "Si la dejás vacía, la cuenta quedará en estado «Sin contraseña» hasta que le asignes una.",
             autoComplete: "new-password",
           },
         ]
@@ -135,7 +146,7 @@ export function useStaffManagement({ role, singularLabel }: UseStaffManagementOp
     if (target.status === "ACTIVE") {
       const offeringsNote =
         role === RoleLevel.DOCENTE && target.taughtOfferingsCount > 0
-          ? ` Tiene ${target.taughtOfferingsCount} oferta(s) asignada(s); podrás reasignarlas desde Períodos y ofertas.`
+          ? ` Tiene ${target.taughtOfferingsCount} materia(s) o mesa(s) asignada(s); podrás reasignarlas desde Inscripciones y mesas.`
           : "";
       confirm.request({
         title: `Desactivar ${singularLabel}`,

@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { StatusBadge } from "../StatusBadge/StatusBadge";
-import { Select } from "../Select/Select";
+import { Select, type SelectOption } from "../Select/Select";
+import { Button } from "../Button/Button";
 import { EmptyState } from "../EmptyState/EmptyState";
 import {
   STATUS_LABELS,
@@ -14,8 +15,10 @@ export interface StatusGridSubject {
   id: string;
   /** Nombre de la materia */
   name: string;
-  /** Estado actual */
+  /** Estado visual actual (define color de borde y badge) */
   status: SubjectStatus;
+  /** Valor seleccionado en modo edición cuando hay opciones extendidas (ej. APROBADA_EQUIVALENCIA) */
+  editValue?: string;
   /** Información complementaria opcional (ej. Nota, Equivalencia) */
   meta?: string;
   /** Resalta la tarjeta cuando hay cambios sin guardar */
@@ -29,15 +32,28 @@ export interface StatusGridGroup {
   subjects: StatusGridSubject[];
 }
 
+export interface BulkYearAction {
+  value: string;
+  label: string;
+}
+
 export interface SubjectStatusGridProps {
   /** Materias agrupadas por año */
   groups: StatusGridGroup[];
   /** Habilita la edición del estado por materia */
   editable?: boolean;
-  /** Estados seleccionables en modo edición */
+  /** Estados seleccionables en modo edición (legacy simple) */
   statusOptions?: SubjectStatus[];
-  /** Se invoca al cambiar el estado de una materia */
+  /** Opciones personalizadas en modo edición (anula statusOptions si se pasa) */
+  editOptions?: SelectOption[];
+  /** Se invoca al cambiar el estado/valor de una materia (simple) */
   onStatusChange?: (subjectId: string, status: SubjectStatus) => void;
+  /** Se invoca al cambiar un valor personalizado en modo edición */
+  onEditChange?: (subjectId: string, value: string) => void;
+  /** Acciones rápidas por bloque anual (ej. "Todo aprobado") */
+  bulkActions?: BulkYearAction[];
+  /** Callback al pulsar un atajo masivo en un año */
+  onBulkYearAction?: (yearLevel: number, value: string) => void;
   /** Deshabilita los controles (ej. mientras se guarda) */
   disabled?: boolean;
 }
@@ -46,7 +62,11 @@ export function SubjectStatusGrid({
   groups,
   editable = false,
   statusOptions = SUBJECT_STATUSES,
+  editOptions,
   onStatusChange,
+  onEditChange,
+  bulkActions,
+  onBulkYearAction,
   disabled = false,
 }: SubjectStatusGridProps) {
   const baseId = useId();
@@ -57,16 +77,29 @@ export function SubjectStatusGrid({
 
   const sortedGroups = [...groups].sort((a, b) => a.yearLevel - b.yearLevel);
 
-  const optionsFor = (current: SubjectStatus): SubjectStatus[] =>
-    statusOptions.includes(current) ? statusOptions : [current, ...statusOptions];
+  const resolvedOptionsFor = (subject: StatusGridSubject): SelectOption[] => {
+    const currentValue = subject.editValue ?? subject.status;
+    if (editOptions) {
+      const hasCurrent = editOptions.some((o) => o.value === currentValue);
+      return hasCurrent
+        ? editOptions
+        : [{ value: currentValue, label: STATUS_LABELS[subject.status] }, ...editOptions];
+    }
+    const base = statusOptions.includes(subject.status)
+      ? statusOptions
+      : [subject.status, ...statusOptions];
+    return base.map((status) => ({ value: status, label: STATUS_LABELS[status] }));
+  };
 
-  const handleChange = (
-    subjectId: string,
-    value: string,
-    allowed: SubjectStatus[],
-  ) => {
-    const next = allowed.find((status) => status === value);
-    if (next && onStatusChange) onStatusChange(subjectId, next);
+  const handleChange = (subjectId: string, value: string, options: SelectOption[]) => {
+    if (onEditChange) {
+      onEditChange(subjectId, value);
+      return;
+    }
+    const found = options.find((opt) => opt.value === value);
+    if (found && onStatusChange) {
+      onStatusChange(subjectId, found.value as SubjectStatus);
+    }
   };
 
   return (
@@ -84,12 +117,29 @@ export function SubjectStatusGrid({
             aria-labelledby={headingId}
           >
             <div className={styles.groupHeader}>
-              <h3 id={headingId} className={styles.groupTitle}>
-                <span>{group.yearLevel}° Año</span>
-                <span className={styles.groupCount}>
-                  {total} {total === 1 ? "materia" : "materias"} · {approved}/{total} aprobadas
-                </span>
-              </h3>
+              <div className={styles.groupTopRow}>
+                <h3 id={headingId} className={styles.groupTitle}>
+                  <span>{group.yearLevel}° Año</span>
+                  <span className={styles.groupCount}>
+                    {total} {total === 1 ? "materia" : "materias"} · {approved}/{total} aprobadas
+                  </span>
+                </h3>
+                {editable && bulkActions && bulkActions.length > 0 && onBulkYearAction && (
+                  <div className={styles.bulkBar}>
+                    {bulkActions.map((act) => (
+                      <Button
+                        key={act.value}
+                        label={act.label}
+                        variant="secondary"
+                        size="sm"
+                        disabled={disabled}
+                        ariaLabel={`${act.label} en ${group.yearLevel}° Año`}
+                        onClick={() => onBulkYearAction(group.yearLevel, act.value)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
               {total > 0 && (
                 <div className={styles.progressTrack} aria-hidden="true">
                   <div className={styles.progressFill} style={{ width: `${pct}%` }} />
@@ -97,9 +147,10 @@ export function SubjectStatusGrid({
               )}
             </div>
 
-            <ul className={styles.list}>
+            <ul className={`${styles.list} ${editable ? styles.listEditable : ""}`.trim()}>
               {group.subjects.map((subject) => {
-                const allowed = optionsFor(subject.status);
+                const options = resolvedOptionsFor(subject);
+                const selectedValue = subject.editValue ?? subject.status;
                 return (
                   <li
                     key={subject.id}
@@ -118,14 +169,9 @@ export function SubjectStatusGrid({
                           label={`Estado de ${subject.name}`}
                           hideLabel
                           size="sm"
-                          value={subject.status}
-                          options={allowed.map((status) => ({
-                            value: status,
-                            label: STATUS_LABELS[status],
-                          }))}
-                          onChange={(value) =>
-                            handleChange(subject.id, value, allowed)
-                          }
+                          value={selectedValue}
+                          options={options}
+                          onChange={(value) => handleChange(subject.id, value, options)}
                           disabled={disabled}
                         />
                       </div>

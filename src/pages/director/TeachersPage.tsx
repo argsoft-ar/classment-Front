@@ -1,9 +1,11 @@
+import { Ban, CheckCircle2, KeyRound, Pencil } from "lucide-react";
 import { Header } from "../../components/Header/Header";
 import { Breadcrumbs } from "../../components/Breadcrumbs/Breadcrumbs";
 import { Stack } from "../../components/Stack/Stack";
 import { Table, type TableColumn } from "../../components/Table/Table";
+import { CellStack } from "../../components/CellStack/CellStack";
 import { Button } from "../../components/Button/Button";
-import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
+import { ActionMenu, type ActionMenuItem } from "../../components/ActionMenu/ActionMenu";
 import { Callout } from "../../components/Callout/Callout";
 import { FilterBar } from "../../components/FilterBar/FilterBar";
 import { SearchInput } from "../../components/SearchInput/SearchInput";
@@ -25,12 +27,19 @@ export function TeachersPage() {
   });
 
   const columns: TableColumn<IUserPublic>[] = [
-    { key: "name", header: "Docente", render: (u) => `${u.lastName}, ${u.firstName}` },
-    { key: "dni", header: "DNI", nowrap: true },
-    { key: "email", header: "Email" },
+    {
+      key: "name",
+      header: "Docente",
+      render: (u) => (
+        <CellStack
+          primary={`${u.lastName}, ${u.firstName}`}
+          secondary={`DNI ${u.dni} · ${u.email}`}
+        />
+      ),
+    },
     {
       key: "taughtOfferingsCount",
-      header: "Ofertas",
+      header: "Materias / mesas",
       align: "center",
       nowrap: true,
       render: (u) => u.taughtOfferingsCount,
@@ -52,39 +61,64 @@ export function TeachersPage() {
       header: "Acciones",
       align: "right",
       nowrap: true,
-      render: (u) => (
-        <ButtonGroup
-          align="end"
-          nowrap
-          actions={[
-            {
-              label: "Editar",
-              size: "sm",
-              variant: "secondary",
-              ariaLabel: `Editar a ${u.firstName} ${u.lastName}`,
-              onClick: () => staff.openEdit(u),
-            },
-            {
-              label: u.status === "INVITED" ? "Activar" : "Clave",
-              size: "sm",
-              variant: u.status === "INVITED" ? "primary" : "secondary",
-              ariaLabel: `Restablecer contraseña de ${u.firstName} ${u.lastName}`,
-              onClick: () => staff.openPasswordReset(u),
-            },
-            ...(u.status !== "INVITED"
-              ? [
-                  {
-                    label: u.status === "ACTIVE" ? "Desactivar" : "Reactivar",
-                    size: "sm" as const,
-                    variant: u.status === "ACTIVE" ? ("danger" as const) : ("secondary" as const),
-                    ariaLabel: `${u.status === "ACTIVE" ? "Desactivar" : "Reactivar"} a ${u.firstName} ${u.lastName}`,
-                    onClick: () => staff.toggleStatus(u),
-                  },
-                ]
-              : []),
-          ]}
-        />
-      ),
+      render: (u) => {
+        const isInvited = u.status === "INVITED";
+        const menuItems: ActionMenuItem[] = [
+          ...(isInvited
+            ? [
+                {
+                  id: "edit",
+                  label: "Editar datos",
+                  icon: Pencil,
+                  onClick: () => staff.openEdit(u),
+                },
+              ]
+            : [
+                {
+                  id: "password",
+                  label: "Cambiar clave",
+                  icon: KeyRound,
+                  onClick: () => staff.openPasswordReset(u),
+                },
+                {
+                  id: "toggle-status",
+                  label: u.status === "ACTIVE" ? "Desactivar cuenta" : "Reactivar cuenta",
+                  icon: u.status === "ACTIVE" ? Ban : CheckCircle2,
+                  variant: u.status === "ACTIVE" ? ("danger" as const) : ("default" as const),
+                  dividerBefore: true,
+                  onClick: () => staff.toggleStatus(u),
+                },
+              ]),
+        ];
+
+        return (
+          <Stack direction="row" gap="xs" align="center" justify="end">
+            {isInvited ? (
+              <Button
+                label="Crear clave"
+                icon={KeyRound}
+                size="sm"
+                variant="primary"
+                ariaLabel={`Crear clave para ${u.firstName} ${u.lastName}`}
+                onClick={() => staff.openPasswordReset(u)}
+              />
+            ) : (
+              <Button
+                label="Editar"
+                icon={Pencil}
+                size="sm"
+                variant="secondary"
+                ariaLabel={`Editar a ${u.firstName} ${u.lastName}`}
+                onClick={() => staff.openEdit(u)}
+              />
+            )}
+            <ActionMenu
+              ariaLabel={`Más acciones para ${u.firstName} ${u.lastName}`}
+              items={menuItems}
+            />
+          </Stack>
+        );
+      },
     },
   ];
 
@@ -95,7 +129,7 @@ export function TeachersPage() {
       />
       <Header
         title="Docentes"
-        subtitle="Alta, edición, credenciales y estado del cuerpo docente"
+        subtitle="Alta, edición, creación de claves y estado del cuerpo docente"
         actions={<Button label="Nuevo docente" onClick={staff.openCreate} />}
       />
       {staff.error && <Callout variant="danger" message={staff.error} />}

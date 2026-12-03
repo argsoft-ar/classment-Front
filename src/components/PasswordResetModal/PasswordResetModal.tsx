@@ -77,9 +77,9 @@ export function PasswordResetModal({
   const isInvited = user?.status === "INVITED";
   const title = user
     ? isInvited
-      ? `Definir clave y activar a ${user.firstName} ${user.lastName}`
-      : `Restablecer clave de ${user.firstName} ${user.lastName}`
-    : "Restablecer contraseña";
+      ? `Crear clave y activar a ${user.firstName} ${user.lastName}`
+      : `Cambiar clave de ${user.firstName} ${user.lastName}`
+    : "Cambiar contraseña";
 
   return (
     <Modal
@@ -128,7 +128,7 @@ export function PasswordResetModal({
                 variant={isInvited ? "info" : "warning"}
                 message={
                   isInvited
-                    ? "Esta cuenta está en estado Invitado. Al guardar una contraseña se activará automáticamente para que pueda ingresar."
+                    ? "Esta cuenta todavía no tiene contraseña. Al guardarla se activará automáticamente para que pueda ingresar."
                     : "Al guardar la nueva contraseña se cerrarán de inmediato todas las sesiones abiertas de este usuario."
                 }
               />

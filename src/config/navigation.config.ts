@@ -4,17 +4,17 @@ import {
   Building2,
   CalendarRange,
   ClipboardList,
+  GraduationCap,
   LayoutDashboard,
-  ListChecks,
+  ReceiptText,
   ShieldCheck,
-  TrendingUp,
   UserCheck,
   Users,
 } from "lucide-react";
 import { RoleLevel, isValidRole } from "../types/rbac.types";
 import type { NavbarItem } from "../interfaces/navigation.interface";
 
-/** Centralized route paths (avoid magic strings across pages/hooks). */
+/** Centralized route paths (keep URLs stable while improving UI labels). */
 export const ROUTES = {
   login: "/",
   account: "/cuenta",
@@ -50,27 +50,74 @@ export const ROUTES = {
 export type NavItem = NavbarItem;
 
 const DIRECTOR_ITEMS: NavItem[] = [
-  { label: "Inicio", to: ROUTES.director.dashboard, icon: LayoutDashboard, end: true },
-  { label: "Carreras", to: ROUTES.director.careers, icon: BookOpen },
-  { label: "Alumnos", to: ROUTES.director.students, icon: Users },
-  { label: "Docentes", to: ROUTES.director.teachers, icon: UserCheck },
-  { label: "Períodos y ofertas", to: ROUTES.director.periods, icon: CalendarRange },
+  {
+    label: "Inicio",
+    to: ROUTES.director.dashboard,
+    icon: LayoutDashboard,
+    end: true,
+    section: "Gestión académica",
+  },
+  {
+    label: "Carreras",
+    to: ROUTES.director.careers,
+    icon: BookOpen,
+    section: "Gestión académica",
+  },
+  {
+    label: "Inscripciones y mesas",
+    to: ROUTES.director.periods,
+    icon: CalendarRange,
+    section: "Gestión académica",
+  },
+  {
+    label: "Alumnos",
+    to: ROUTES.director.students,
+    icon: Users,
+    section: "Personas",
+  },
+  {
+    label: "Docentes",
+    to: ROUTES.director.teachers,
+    icon: UserCheck,
+    section: "Personas",
+  },
 ];
 
 export const NAV_ITEMS: Record<RoleLevel, NavItem[]> = {
   [RoleLevel.SUPER_ADMIN]: [
     ...DIRECTOR_ITEMS,
-    { label: "Directivos", to: ROUTES.director.directors, icon: ShieldCheck },
-    { label: "Institución", to: ROUTES.director.institution, icon: Building2 },
+    {
+      label: "Directivos",
+      to: ROUTES.director.directors,
+      icon: ShieldCheck,
+      section: "Administración",
+    },
+    {
+      label: "Institución",
+      to: ROUTES.director.institution,
+      icon: Building2,
+      section: "Administración",
+    },
   ],
   [RoleLevel.DIRECTIVO]: DIRECTOR_ITEMS,
   [RoleLevel.DOCENTE]: [
-    { label: "Mis mesas y materias", to: ROUTES.teacher.offerings, icon: BookMarked, end: true },
+    {
+      label: "Mis materias y mesas",
+      mobileLabel: "Mis materias",
+      to: ROUTES.teacher.offerings,
+      icon: BookMarked,
+      end: true,
+    },
   ],
   [RoleLevel.ALUMNO]: [
-    { label: "Mi avance", to: ROUTES.student.progress, icon: TrendingUp, end: true },
-    { label: "Inscripciones", to: ROUTES.student.enrollment, icon: ClipboardList },
-    { label: "Mis inscripciones", to: ROUTES.student.myEnrollments, icon: ListChecks },
+    { label: "Mi carrera", to: ROUTES.student.progress, icon: GraduationCap, end: true },
+    { label: "Anotarme", to: ROUTES.student.enrollment, icon: ClipboardList },
+    {
+      label: "Mis comprobantes",
+      mobileLabel: "Comprobantes",
+      to: ROUTES.student.myEnrollments,
+      icon: ReceiptText,
+    },
   ],
 };
 

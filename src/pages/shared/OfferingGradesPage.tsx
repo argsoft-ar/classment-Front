@@ -9,6 +9,8 @@ import { EmptyState } from "../../components/EmptyState/EmptyState";
 import { ProgressSummary } from "../../components/ProgressSummary/ProgressSummary";
 import { PageSection } from "../../components/PageSection/PageSection";
 import { FilterBar } from "../../components/FilterBar/FilterBar";
+import { SearchInput } from "../../components/SearchInput/SearchInput";
+import { TagList } from "../../components/TagList/TagList";
 import { GradeSheet } from "../../components/GradeSheet/GradeSheet";
 import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
 import { StickyActionBar } from "../../components/StickyActionBar/StickyActionBar";
@@ -80,39 +82,59 @@ export function OfferingGradesPage() {
         <LoadingState message="Cargando acta y nómina de alumnos..." />
       ) : !acta.hasOffering && acta.error ? null : !acta.hasOffering ? (
         <EmptyState
-          title="Oferta no encontrada"
+          title="Mesa o cursada no encontrada"
           description="No se pudo acceder al acta solicitada."
         />
       ) : (
         <Stack gap="lg">
-          {acta.rulesBanner && <Callout variant="info" message={acta.rulesBanner} />}
+          {acta.rulesBanner && (
+            <Callout variant="info" title="Reglas del acta" message={acta.rulesBanner}>
+              {acta.ruleTags.length > 0 && (
+                <TagList items={acta.ruleTags} ariaLabel="Escala de notas" />
+              )}
+            </Callout>
+          )}
 
           <ProgressSummary items={acta.summaryItems} ariaLabel="Resumen del acta" />
 
           <PageSection
             variant="surface"
             title="Planilla de calificaciones"
-            description="Seleccioná el resultado y la nota entera (1–10) para cada alumno pendiente."
+            description="Escribí la nota (1–10) o tocá Ausente; podés ajustar la condición manualmente cuando lo necesites."
             actions={<ButtonGroup align="end" nowrap actions={saveActions} />}
           >
-            <FilterBar groups={acta.filterGroups} />
-            <GradeSheet
-              rows={acta.rows}
-              resultOptions={acta.resultOptions}
-              onResultChange={acta.onResultChange}
-              onGradeChange={acta.onGradeChange}
-              disabled={acta.isSaving}
-              emptyTitle={
-                acta.hasAnyEnrollments
-                  ? "Sin alumnos en el filtro seleccionado"
-                  : "Sin alumnos inscriptos"
-              }
-              emptyDescription={
-                acta.hasAnyEnrollments
-                  ? "Probá seleccionando otro estado en el filtro superior."
-                  : "Todavía no hay inscripciones activas ni cerradas en esta oferta."
-              }
-            />
+            <Stack gap="md">
+              {acta.hasAnyEnrollments && (
+                <Stack direction="row" responsive gap="md" align="center" justify="between">
+                  <SearchInput
+                    value={acta.searchQuery}
+                    onChange={acta.setSearchQuery}
+                    placeholder="Buscar alumno por nombre o DNI..."
+                    ariaLabel="Buscar alumno en la planilla"
+                  />
+                  <FilterBar groups={acta.filterGroups} />
+                </Stack>
+              )}
+
+              <GradeSheet
+                rows={acta.rows}
+                resultOptions={acta.resultOptions}
+                onResultChange={acta.onResultChange}
+                onGradeChange={acta.onGradeChange}
+                onMarkAbsent={acta.onMarkAbsent}
+                disabled={acta.isSaving}
+                emptyTitle={
+                  acta.hasAnyEnrollments
+                    ? "Sin alumnos en el filtro o búsqueda actual"
+                    : "Sin alumnos inscriptos"
+                }
+                emptyDescription={
+                  acta.hasAnyEnrollments
+                    ? "Probá limpiando el buscador o cambiando el filtro superior."
+                    : "Todavía no hay inscripciones activas ni cerradas en esta instancia."
+                }
+              />
+            </Stack>
           </PageSection>
 
           <StickyActionBar

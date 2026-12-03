@@ -41,11 +41,11 @@ export const ORIGIN_LABELS: Record<RecordOrigin, string> = {
   CURSADA: "Cursada",
   FINAL: "Final",
   EQUIVALENCIA: "Equivalencia",
-  CARGA_INICIAL: "Carga inicial",
+  CARGA_INICIAL: "Historial previo",
 };
 
 export const USER_STATUS_LABELS: Record<UserStatus, string> = {
-  INVITED: "Invitado",
+  INVITED: "Sin contraseña",
   ACTIVE: "Activo",
   INACTIVE: "Inactivo",
 };

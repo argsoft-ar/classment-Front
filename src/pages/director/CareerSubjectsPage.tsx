@@ -10,14 +10,15 @@ import { Callout } from "../../components/Callout/Callout";
 import { LoadingState } from "../../components/LoadingState/LoadingState";
 import { FormModal } from "../../components/FormModal/FormModal";
 import { Modal } from "../../components/Modal/Modal";
-import { Form } from "../../components/Form/Form";
 import { PageSection } from "../../components/PageSection/PageSection";
 import { StatusBadge } from "../../components/StatusBadge/StatusBadge";
 import { TagList } from "../../components/TagList/TagList";
+import { CorrelativeSummary } from "../../components/CorrelativeSummary/CorrelativeSummary";
+import { CorrelativeSentenceForm } from "../../components/CorrelativeSentenceForm/CorrelativeSentenceForm";
 import { useCareerSubjects } from "../../hooks/useCareerSubjects";
 import type { CorrelativeRow } from "../../hooks/useCorrelativesEditor";
 import { ROUTES } from "../../config/navigation.config";
-import { REQUIRED_STATUS_LABELS, SCOPE_LABELS } from "../../utils/labels.utils";
+import { SCOPE_LABELS } from "../../utils/labels.utils";
 import type { ISubjectSummary } from "../../interfaces/subject.interface";
 
 export function CareerSubjectsPage() {
@@ -30,15 +31,7 @@ export function CareerSubjectsPage() {
     {
       key: "correlatives",
       header: "Correlatividades",
-      render: (s) => (
-        <TagList
-          emptyLabel="Sin correlativas"
-          items={s.correlatives.map((c) => ({
-            label: `${c.requiredSubjectName} · ${REQUIRED_STATUS_LABELS[c.requiredStatus]} (${c.appliesTo === "CURSADA" ? "cursar" : "final"})`,
-            tone: c.requiredStatus === "APROBADA" ? "success" : "warning",
-          }))}
-        />
-      ),
+      render: (s) => <CorrelativeSummary correlatives={s.correlatives} />,
     },
     {
       key: "actions",
@@ -120,26 +113,29 @@ export function CareerSubjectsPage() {
       <FormModal {...page.formModal} />
 
       <Modal isOpen={editor.isOpen} title={editor.title} onClose={editor.close} size="lg">
-        <Callout
-          message="El sistema valida automáticamente que no se generen ciclos ni autorreferencias al guardar."
-        />
-        <PageSection title="Requisitos de esta materia">
-          {editor.error && <Callout variant="danger" message={editor.error} />}
-          <Table
-            columns={ruleColumns}
-            rows={editor.rules}
-            rowKey={(r) => r.id}
-            isLoading={editor.isLoading}
-            caption="Correlatividades configuradas"
-            emptyMessage="Esta materia no tiene correlatividades."
+        <Stack gap="lg">
+          <Callout
+            variant="info"
+            message="El sistema controla automáticamente que no existan ciclos ni correlativas duplicadas."
           />
-        </PageSection>
-        <PageSection title="Es requerida por">
-          <TagList items={editor.requiredBy} emptyLabel="Ninguna materia la requiere." />
-        </PageSection>
-        <PageSection title="Agregar correlatividad" variant="surface">
-          <Form {...editor.form} />
-        </PageSection>
+          <PageSection title="Requisitos de esta materia">
+            {editor.error && <Callout variant="danger" message={editor.error} />}
+            <Table
+              columns={ruleColumns}
+              rows={editor.rules}
+              rowKey={(r) => r.id}
+              isLoading={editor.isLoading}
+              caption="Correlatividades configuradas"
+              emptyMessage="Esta materia no tiene correlatividades."
+            />
+          </PageSection>
+          <PageSection title="Es requerida por">
+            <TagList items={editor.requiredBy} emptyLabel="Ninguna materia la requiere." />
+          </PageSection>
+          <PageSection title="Agregar nueva regla" variant="surface">
+            <CorrelativeSentenceForm {...editor.sentenceForm} />
+          </PageSection>
+        </Stack>
       </Modal>
     </Stack>
   );

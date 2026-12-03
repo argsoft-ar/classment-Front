@@ -10,22 +10,24 @@ import { OfferingList } from "../../components/OfferingList/OfferingList";
 import { Modal } from "../../components/Modal/Modal";
 import { RejectionReasonList } from "../../components/RejectionReasonList/RejectionReasonList";
 import { ConfirmModal } from "../../components/ConfirmModal/ConfirmModal";
+import { PrintPreviewModal } from "../../components/PrintPreviewModal/PrintPreviewModal";
+import { EnrollmentReceiptDocument } from "../../components/PrintDocuments/EnrollmentReceiptDocument";
 import { useEnrollmentOffers } from "../../hooks/useEnrollmentOffers";
 
 export function StudentEnrollmentPage() {
   const offers = useEnrollmentOffers();
-  const { rejectionModal } = offers;
+  const { rejectionModal, receiptModal } = offers;
 
   return (
     <Stack gap="lg">
       <Header
-        title="Inscripciones"
-        subtitle="Cursadas y mesas de final abiertas para tu plan de estudios"
+        title="Anotarme"
+        subtitle="Elegí tus cursadas o mesas de final disponibles según tu plan de estudios"
       />
       {offers.error && <Callout variant="danger" message={offers.error} />}
 
       {offers.isLoading ? (
-        <LoadingState message="Buscando ofertas abiertas..." />
+        <LoadingState message="Buscando cursadas y mesas abiertas..." />
       ) : (
         <Tabs
           tabs={offers.tabs}
@@ -36,7 +38,7 @@ export function StudentEnrollmentPage() {
           {!offers.hasOfferingsInTab ? (
             <EmptyState
               title={offers.emptyTitle}
-              description="Cuando se abra un período de inscripción vas a verlo acá."
+              description="Cuando el instituto habilite un período de inscripción vas a verlo acá."
             />
           ) : (
             <Stack gap="lg">
@@ -77,12 +79,29 @@ export function StudentEnrollmentPage() {
         actions={[{ label: "Entendido", onClick: rejectionModal.onClose }]}
       >
         <Callout
-          variant="danger"
+          variant="warning"
           title={rejectionModal.subjectName}
-          message="No cumplís los requisitos para esta inscripción. Esto es lo que falta:"
+          message="Todavía no cumplís los requisitos para anotarte. Esto es lo que te falta:"
         />
-        <RejectionReasonList reasons={rejectionModal.reasons} title="Motivos del rechazo" />
+        <RejectionReasonList
+          reasons={rejectionModal.reasons}
+          title="Requisitos pendientes"
+        />
       </Modal>
+
+      <PrintPreviewModal
+        isOpen={receiptModal.enrollment !== null}
+        title="Vista previa — Comprobante de Inscripción"
+        onClose={receiptModal.onClose}
+      >
+        {receiptModal.enrollment && (
+          <EnrollmentReceiptDocument
+            enrollment={receiptModal.enrollment}
+            student={receiptModal.student}
+            institution={receiptModal.institution}
+          />
+        )}
+      </PrintPreviewModal>
 
       <ConfirmModal {...offers.confirmModal} />
     </Stack>

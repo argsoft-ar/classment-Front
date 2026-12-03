@@ -8,6 +8,8 @@ export interface ProgressItem {
   value: number | string;
   /** Estado asociado (define el color de acento) */
   status?: BadgeStatus;
+  /** Aclaración breve debajo de la etiqueta */
+  hint?: string;
 }
 
 export interface ProgressSummaryProps {
@@ -30,6 +32,7 @@ export function ProgressSummary({
         >
           <span className={styles.value}>{item.value}</span>
           <span className={styles.label}>{item.label}</span>
+          {item.hint && <span className={styles.hint}>{item.hint}</span>}
         </li>
       ))}
     </ul>

@@ -7,9 +7,9 @@ import type {
 
 /** Exact backend messages → Spanish UI text. */
 const EXACT_MESSAGES: Record<string, string> = {
-  "Network error": "Error de conexión con el servidor. Intente nuevamente.",
+  "Network error": "Error de conexión con el servidor. Intentá nuevamente.",
   "Validation failed": "Revisá los datos ingresados.",
-  "Invalid credentials": "Credenciales inválidas. Verifique sus datos.",
+  "Invalid credentials": "El correo o la contraseña no son correctos. Revisá tus datos.",
   "User account is not active": "La cuenta no está activa.",
   "A subject cannot be its own correlative": "Una materia no puede ser correlativa de sí misma.",
   "Both subjects must belong to the same study plan":

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "./useAuth";
 import { useAsyncData } from "./useAsyncData";
 import { useNotify } from "./useNotify";
@@ -26,6 +26,7 @@ import type { SelectOption } from "../components/Select/Select";
 import type { ProgressItem } from "../components/ProgressSummary/ProgressSummary";
 import type { FilterBarGroup } from "../components/FilterBar/FilterBar";
 import type { GradeSheetRow } from "../components/GradeSheet/GradeSheet";
+import type { TagItem } from "../components/TagList/TagList";
 
 interface LoadedActa {
   offering: IOffering;
@@ -69,19 +70,37 @@ function buildResultOptions(
   return opts;
 }
 
+function suggestResultForGrade(
+  rawGrade: string,
+  offering: IOffering | undefined,
+  config: IInstitutionConfig | undefined,
+): EnrollmentResult | null {
+  if (!offering || !config) return null;
+  const trimmed = rawGrade.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  if (parsed < 1 || parsed > 10) return null;
+
+  if (offering.period.type === "FINAL") {
+    return parsed >= config.passingGrade ? "APROBADA" : "DESAPROBADA";
+  }
+
+  if (
+    config.allowsPromotion &&
+    config.promotionGrade !== null &&
+    parsed >= config.promotionGrade
+  ) {
+    return "APROBADA";
+  }
+  return parsed >= config.passingGrade ? "REGULARIZADA" : "DESAPROBADA";
+}
+
 function validateDraft(
   draftResult: EnrollmentResult | "",
   rawGrade: string,
   offering: IOffering,
   config: IInstitutionConfig,
 ): { error: string | null; parsedGrade: number | null } {
-  if (draftResult === "") {
-    return { error: "Seleccioná una condición o resultado.", parsedGrade: null };
-  }
-  if (draftResult === "AUSENTE") {
-    return { error: null, parsedGrade: null };
-  }
-
   const trimmed = rawGrade.trim();
   let parsedGrade: number | null = null;
   if (trimmed !== "") {
@@ -92,6 +111,13 @@ function validateDraft(
     if (parsedGrade < 1 || parsedGrade > 10) {
       return { error: "La nota debe estar entre 1 y 10.", parsedGrade: null };
     }
+  }
+
+  if (draftResult === "") {
+    return { error: "Seleccioná una condición o resultado.", parsedGrade: null };
+  }
+  if (draftResult === "AUSENTE") {
+    return { error: null, parsedGrade: null };
   }
 
   if (offering.period.type === "FINAL") {
@@ -158,25 +184,43 @@ function buildSubtitle(offering: IOffering): string {
   return parts.join(" · ");
 }
 
-function buildRulesBanner(
-  offering: IOffering,
-  config: IInstitutionConfig,
-  canRectify: boolean,
-): string {
-  const parts = [`Nota mínima de aprobación: ${config.passingGrade}`];
-  if (offering.period.type === "CURSADA") {
-    parts.push(
-      config.allowsPromotion && config.promotionGrade !== null
-        ? `Promoción directa habilitada (≥ ${config.promotionGrade})`
-        : "Sin promoción directa",
-    );
+function buildRuleTags(offering: IOffering, config: IInstitutionConfig): TagItem[] {
+  const failMax = config.passingGrade - 1;
+  const failLabel = failMax <= 1 ? "1 · Desaprobada" : `1–${failMax} · Desaprobada`;
+
+  if (offering.period.type === "FINAL") {
+    return [
+      { label: failLabel, tone: "danger" },
+      { label: `${config.passingGrade}–10 · Aprobada`, tone: "success" },
+      { label: "Ausente · Sin nota", tone: "neutral" },
+    ];
   }
-  parts.push(
-    canRectify
-      ? "Modo Directivo: podés cargar calificaciones pendientes o rectificar actas cerradas."
-      : "Al guardar, las inscripciones pasan a Cerrada y actualizan el historial del alumno. Las actas cerradas solo las rectifica Dirección.",
-  );
-  return parts.join(" · ");
+
+  if (config.allowsPromotion && config.promotionGrade !== null) {
+    const regMax = config.promotionGrade - 1;
+    const regRange =
+      config.passingGrade === regMax
+        ? `${config.passingGrade}`
+        : `${config.passingGrade}–${regMax}`;
+    return [
+      { label: failLabel, tone: "danger" },
+      { label: `${regRange} · Regularizada`, tone: "warning" },
+      { label: `${config.promotionGrade}–10 · Promoción`, tone: "success" },
+      { label: "Ausente · Sin nota", tone: "neutral" },
+    ];
+  }
+
+  return [
+    { label: failLabel, tone: "danger" },
+    { label: `${config.passingGrade}–10 · Regularizada`, tone: "warning" },
+    { label: "Ausente · Sin nota", tone: "neutral" },
+  ];
+}
+
+function buildRulesBanner(canRectify: boolean): string {
+  return canRectify
+    ? "Escribí la nota (1–10) y el sistema sugiere automáticamente la condición. Modo Dirección: podés cargar o rectificar notas cerradas."
+    : "Escribí la nota (1–10) y el sistema sugiere automáticamente la condición. Al guardar, las actas cerradas solo pueden ser rectificadas por Dirección.";
 }
 
 export function useOfferingGrades(offeringId: string) {
@@ -202,12 +246,29 @@ export function useOfferingGrades(offeringId: string) {
   const [drafts, setDrafts] = useState<Record<string, DraftGrade>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [statusFilter, setStatusFilter] = useState<ActaStatusFilter>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
 
   const offering = data?.offering;
   const enrollments = data?.enrollments ?? [];
   const config = data?.config;
+
+  const modifiedEnrollments = enrollments.filter((e) => {
+    if (e.status === "CERRADA" && !canRectify) return false;
+    return e.id in drafts;
+  });
+  const changedCount = modifiedEnrollments.length;
+
+  useEffect(() => {
+    if (changedCount === 0) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [changedCount]);
 
   const findSaved = (enrollmentId: string): DraftGrade => {
     const found = enrollments.find((e) => e.id === enrollmentId);
@@ -244,13 +305,47 @@ export function useOfferingGrades(offeringId: string) {
 
   const onGradeChange = (enrollmentId: string, nextGrade: string) => {
     const saved = findSaved(enrollmentId);
+    const suggested = suggestResultForGrade(nextGrade, offering, config);
+
     setDrafts((prev) => {
       const current = prev[enrollmentId] ?? saved;
+      let nextResult: EnrollmentResult | "";
+      if (suggested !== null) {
+        nextResult = suggested;
+      } else if (nextGrade.trim() === "" && saved.result === "") {
+        nextResult = "";
+      } else {
+        nextResult = current.result === "AUSENTE" ? "" : current.result;
+      }
+
       const next = { ...prev };
-      if (current.result === saved.result && nextGrade === saved.grade) {
+      if (nextResult === saved.result && nextGrade === saved.grade) {
         delete next[enrollmentId];
       } else {
-        next[enrollmentId] = { result: current.result, grade: nextGrade };
+        next[enrollmentId] = { result: nextResult, grade: nextGrade };
+      }
+      return next;
+    });
+    clearErrorFor(enrollmentId);
+  };
+
+  const onMarkAbsent = (enrollmentId: string) => {
+    const saved = findSaved(enrollmentId);
+    setDrafts((prev) => {
+      const current = prev[enrollmentId] ?? saved;
+      const isAlreadyAbsent = current.result === "AUSENTE";
+      const next = { ...prev };
+
+      if (isAlreadyAbsent) {
+        if (saved.result === "AUSENTE") {
+          next[enrollmentId] = { result: "", grade: "" };
+        } else {
+          delete next[enrollmentId];
+        }
+      } else if (saved.result === "AUSENTE" && saved.grade === "") {
+        delete next[enrollmentId];
+      } else {
+        next[enrollmentId] = { result: "AUSENTE", grade: "" };
       }
       return next;
     });
@@ -261,12 +356,6 @@ export function useOfferingGrades(offeringId: string) {
     setDrafts({});
     setRowErrors({});
   };
-
-  const modifiedEnrollments = enrollments.filter((e) => {
-    if (e.status === "CERRADA" && !canRectify) return false;
-    return e.id in drafts;
-  });
-  const changedCount = modifiedEnrollments.length;
 
   const submitEntries = async (entries: GradeEntryDto[]) => {
     setIsSaving(true);
@@ -385,10 +474,14 @@ export function useOfferingGrades(offeringId: string) {
         ]
       : [];
 
-  const visibleEnrollments =
-    statusFilter === "ALL"
-      ? enrollments
-      : enrollments.filter((e) => e.status === statusFilter);
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const visibleEnrollments = enrollments.filter((e) => {
+    if (statusFilter !== "ALL" && e.status !== statusFilter) return false;
+    if (!normalizedQuery) return true;
+    const haystack =
+      `${e.student.firstName} ${e.student.lastName} ${e.student.lastName}, ${e.student.firstName} ${e.student.dni}`.toLowerCase();
+    return haystack.includes(normalizedQuery);
+  });
 
   const rows: GradeSheetRow[] = visibleEnrollments.map((e) => {
     const savedResult = e.result ?? "";
@@ -397,34 +490,41 @@ export function useOfferingGrades(offeringId: string) {
     const draft = isReadOnly ? undefined : drafts[e.id];
     const draftResult = draft ? draft.result : savedResult;
     const draftGrade = draft ? draft.grade : savedGrade;
+    const isModified = !isReadOnly && e.id in drafts;
+
+    let liveError: string | undefined;
+    if (isModified && offering && config && (draftResult !== "" || draftGrade.trim() !== "")) {
+      const check = validateDraft(draftResult, draftGrade, offering, config);
+      if (check.error && !(draftResult === "" && draftGrade.trim() === "")) {
+        liveError = check.error;
+      }
+    }
 
     return {
       enrollmentId: e.id,
       studentName: `${e.student.lastName}, ${e.student.firstName}`,
       dni: e.student.dni,
-      email: e.student.email,
       modalityLabel: MODALITY_LABELS[e.modality],
-      enrolledAt: e.createdAt,
       enrollmentStatus: e.status,
       savedResult: e.result,
       savedGrade: e.grade,
       draftResult,
       draftGrade,
       isReadOnly,
-      isModified: !isReadOnly && e.id in drafts,
-      error: rowErrors[e.id],
+      isModified,
+      error: rowErrors[e.id] ?? liveError,
     };
   });
 
   const breadcrumbs =
     user?.role === RoleLevel.DOCENTE
       ? [
-          { label: "Mis mesas y materias", href: ROUTES.teacher.offerings },
+          { label: "Mis materias y mesas", href: ROUTES.teacher.offerings },
           { label: offering?.subject.name ?? "Acta y calificaciones" },
         ]
       : [
           { label: "Inicio", href: ROUTES.director.dashboard },
-          { label: "Períodos y ofertas", href: ROUTES.director.periods },
+          { label: "Inscripciones y mesas", href: ROUTES.director.periods },
           { label: offering?.subject.name ?? "Acta y calificaciones" },
         ];
 
@@ -433,7 +533,8 @@ export function useOfferingGrades(offeringId: string) {
     backPath,
     title: offering ? `Acta — ${offering.subject.name}` : "Acta de calificaciones",
     subtitle: offering ? buildSubtitle(offering) : undefined,
-    rulesBanner: offering && config ? buildRulesBanner(offering, config, canRectify) : null,
+    ruleTags: offering && config ? buildRuleTags(offering, config) : [],
+    rulesBanner: offering && config ? buildRulesBanner(canRectify) : null,
     hasOffering: Boolean(offering),
     offering,
     persistedEnrollments: enrollments,
@@ -443,6 +544,8 @@ export function useOfferingGrades(offeringId: string) {
     closePrint: () => setIsPrintOpen(false),
     summaryItems,
     filterGroups,
+    searchQuery,
+    setSearchQuery,
     rows,
     resultOptions: buildResultOptions(offering, config),
     hasAnyEnrollments: enrollments.length > 0,
@@ -452,6 +555,7 @@ export function useOfferingGrades(offeringId: string) {
     error,
     onResultChange,
     onGradeChange,
+    onMarkAbsent,
     requestSave,
     discard,
     confirmModal: confirm.modalProps,

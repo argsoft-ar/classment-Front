@@ -8,9 +8,9 @@ import { LoadingState } from "../../components/LoadingState/LoadingState";
 import { EmptyState } from "../../components/EmptyState/EmptyState";
 import { FilterBar } from "../../components/FilterBar/FilterBar";
 import { PageSection } from "../../components/PageSection/PageSection";
+import { ProgressBar } from "../../components/ProgressBar/ProgressBar";
 import { ProgressSummary } from "../../components/ProgressSummary/ProgressSummary";
 import { SubjectStatusGrid } from "../../components/SubjectStatusGrid/SubjectStatusGrid";
-import { Select } from "../../components/Select/Select";
 import { Button } from "../../components/Button/Button";
 import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
 import { StickyActionBar } from "../../components/StickyActionBar/StickyActionBar";
@@ -46,7 +46,7 @@ export function StudentHistoryPage() {
         items={[
           { label: "Inicio", href: ROUTES.director.dashboard },
           { label: "Alumnos", href: ROUTES.director.students },
-          { label: "Historial (Día Cero)" },
+          { label: "Historial académico" },
         ]}
       />
       <Header
@@ -67,40 +67,49 @@ export function StudentHistoryPage() {
       {history.error && <Callout variant="danger" message={history.error} />}
 
       {history.isLoading ? (
-        <LoadingState message="Cargando historial..." />
+        <LoadingState message="Cargando historial académico..." />
       ) : !history.hasCareer ? (
         <EmptyState
           title="El alumno no tiene carrera asignada"
-          description="Asigná una carrera para poder cargar su historial."
+          description="Asigná una carrera para poder cargar su historial académico."
         />
       ) : (
         <Stack gap="lg">
-          <ProgressSummary items={history.summaryItems} ariaLabel="Resumen guardado del alumno" />
+          <PageSection variant="surface" title="Avance guardado">
+            <Stack gap="md">
+              <ProgressBar
+                value={history.approvedSubjects}
+                max={history.totalSubjects}
+                label={`${history.completionPct}% de la carrera completada`}
+                sublabel={`${history.approvedSubjects} de ${history.totalSubjects} materias aprobadas`}
+                tone="success"
+                size="md"
+              />
+              <ProgressSummary
+                items={history.summaryItems}
+                ariaLabel="Resumen guardado del alumno"
+              />
+            </Stack>
+          </PageSection>
 
           <PageSection
             variant="surface"
-            title="Grilla rápida de historial previo"
-            description="Marcá el estado de cada materia; la equivalencia solo aplica a Aprobadas y «Sin cursar» elimina el registro."
+            title="Carga rápida de materias previas"
+            description="Elegí el estado de cada materia (incluyendo equivalencias) o usá los atajos por año."
             actions={<ButtonGroup align="end" nowrap actions={saveActions} />}
           >
-            <Stack direction="row" gap="md" align="end" wrap>
-              <Select
-                name="origin"
-                label="Origen de la carga"
-                size="sm"
-                value={history.origin}
-                options={history.originOptions}
-                onChange={history.onOriginChange}
+            <Stack gap="md">
+              <FilterBar groups={history.filterGroups} />
+              <SubjectStatusGrid
+                groups={history.groups}
+                editable
+                editOptions={history.editOptions}
+                bulkActions={history.bulkActions}
+                onEditChange={history.onEditChange}
+                onBulkYearAction={history.onBulkYearAction}
+                disabled={history.isSaving}
               />
             </Stack>
-            <FilterBar groups={history.filterGroups} />
-            <SubjectStatusGrid
-              groups={history.groups}
-              editable
-              statusOptions={history.statusOptions}
-              onStatusChange={history.onStatusChange}
-              disabled={history.isSaving}
-            />
           </PageSection>
 
           <StickyActionBar

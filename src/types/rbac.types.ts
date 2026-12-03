@@ -19,8 +19,8 @@ export const ALL_ROLES: RoleLevel[] = [
 export const ADMIN_ROLES: RoleLevel[] = [RoleLevel.SUPER_ADMIN, RoleLevel.DIRECTIVO];
 
 export const ROLE_LABELS: Record<RoleLevel, string> = {
-  [RoleLevel.SUPER_ADMIN]: "SuperAdmin",
-  [RoleLevel.DIRECTIVO]: "Dirección",
+  [RoleLevel.SUPER_ADMIN]: "Administrador principal",
+  [RoleLevel.DIRECTIVO]: "Directivo",
   [RoleLevel.DOCENTE]: "Docente",
   [RoleLevel.ALUMNO]: "Alumno/a",
 };

@@ -1,7 +1,10 @@
-import { useId } from "react";
-import { Calendar, User } from "lucide-react";
+import { useId, useState } from "react";
+import { Calendar, ChevronDown, ChevronUp, Printer, User } from "lucide-react";
 import { Button } from "../Button/Button";
 import { StatusBadge, type BadgeStatus } from "../StatusBadge/StatusBadge";
+import { RejectionReasonList } from "../RejectionReasonList/RejectionReasonList";
+import type { RejectionReason } from "../RejectionReasonList/RejectionReason.types";
+import { Callout } from "../Callout/Callout";
 import { yearLabel } from "../../utils/labels.utils";
 import styles from "./OfferingList.module.css";
 
@@ -16,6 +19,7 @@ export type OfferingRowVisualState =
 export interface OfferingModalityOption {
   value: "REGULAR" | "LIBRE";
   label: string;
+  description?: string;
   allowed: boolean;
 }
 
@@ -27,6 +31,7 @@ export interface OfferingListItem {
   visualState: OfferingRowVisualState;
   statusLabel?: string;
   summaryHint?: string;
+  reasons?: RejectionReason[];
   teacherName?: string;
   examDate?: string;
   enrolled?: boolean;
@@ -35,8 +40,8 @@ export interface OfferingListItem {
   onModalityChange?: (value: string) => void;
   onEnroll?: () => void;
   onDrop?: () => void;
+  onPrintReceipt?: () => void;
   enrollLabel?: string;
-  blockedEnrollLabel?: string;
   dropLabel?: string;
   isLoading?: boolean;
 }
@@ -91,7 +96,12 @@ function isCompletedState(state: OfferingRowVisualState): boolean {
 
 export function OfferingList({ groups }: OfferingListProps) {
   const baseId = useId();
+  const [expandedBlockedIds, setExpandedBlockedIds] = useState<Record<string, boolean>>({});
   const sortedGroups = [...groups].sort((a, b) => a.yearLevel - b.yearLevel);
+
+  const toggleBlocked = (id: string) => {
+    setExpandedBlockedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   return (
     <div className={styles.groups}>
@@ -112,8 +122,11 @@ export function OfferingList({ groups }: OfferingListProps) {
               {group.items.map((item) => {
                 const badgeStatus = BADGE_BY_STATE[item.visualState];
                 const badgeLabel =
-                  item.statusLabel ?? (item.visualState === "ENROLLED" ? "Inscripto" : undefined);
+                  item.statusLabel ?? (item.visualState === "ENROLLED" ? "✓ Inscripto/a" : undefined);
                 const completed = isCompletedState(item.visualState);
+                const isBlocked = item.visualState === "BLOCKED";
+                const isExpanded = isBlocked && Boolean(expandedBlockedIds[item.id]);
+
                 const showModality =
                   !item.enrolled &&
                   item.visualState !== "ALREADY_APPROVED" &&
@@ -121,16 +134,20 @@ export function OfferingList({ groups }: OfferingListProps) {
                   item.modalityOptions.length > 0 &&
                   item.onModalityChange;
 
+                const showPrintReceipt = item.enrolled && item.onPrintReceipt !== undefined;
                 const showDrop = item.enrolled && item.onDrop !== undefined;
                 const showEnroll =
-                  !item.enrolled && !completed && item.onEnroll !== undefined;
+                  !item.enrolled && !completed && !isBlocked && item.onEnroll !== undefined;
+                const showMissingBtn = !item.enrolled && isBlocked;
 
-                const enrollLabel =
-                  item.visualState === "BLOCKED"
-                    ? (item.blockedEnrollLabel ?? "Intentar inscribirme")
-                    : (item.enrollLabel ?? "Inscribirme");
+                const enrollLabel = item.enrollLabel ?? "Anotarme";
+                const activeModalityDesc = item.modalityOptions?.find(
+                  (m) => m.value === item.modality,
+                )?.description;
 
-                const hasActions = Boolean(showModality || showDrop || showEnroll);
+                const hasActions = Boolean(
+                  showModality || showPrintReceipt || showDrop || showEnroll || showMissingBtn,
+                );
 
                 return (
                   <li
@@ -172,7 +189,7 @@ export function OfferingList({ groups }: OfferingListProps) {
                       {item.summaryHint && (
                         <span
                           className={`${styles.hint} ${
-                            item.visualState === "BLOCKED" ? styles.hintBlocked : ""
+                            isBlocked ? styles.hintBlocked : ""
                           }`}
                         >
                           {item.summaryHint}
@@ -183,56 +200,105 @@ export function OfferingList({ groups }: OfferingListProps) {
                     {hasActions && (
                       <div className={styles.actionsZone}>
                         {showModality && item.modalityOptions && (
-                          <div
-                            className={styles.segmented}
-                            role="group"
-                            aria-label={`Modalidad para ${item.subjectName}`}
-                          >
-                            {item.modalityOptions.map((opt) => {
-                              const selected = item.modality === opt.value;
-                              return (
-                                <button
-                                  key={opt.value}
-                                  type="button"
-                                  disabled={item.isLoading}
-                                  aria-pressed={selected}
-                                  className={`${styles.segmentBtn} ${
-                                    selected ? styles.segmentActive : ""
-                                  }`}
-                                  onClick={() => item.onModalityChange?.(opt.value)}
-                                >
-                                  <span
-                                    className={`${styles.segmentDot} ${
-                                      opt.allowed ? styles.dotAllowed : styles.dotBlocked
+                          <div className={styles.modalityBox}>
+                            <div
+                              className={styles.segmented}
+                              role="group"
+                              aria-label={`Modalidad para ${item.subjectName}`}
+                            >
+                              {item.modalityOptions.map((opt) => {
+                                const selected = item.modality === opt.value;
+                                return (
+                                  <button
+                                    key={opt.value}
+                                    type="button"
+                                    disabled={item.isLoading}
+                                    aria-pressed={selected}
+                                    className={`${styles.segmentBtn} ${
+                                      selected ? styles.segmentActive : ""
                                     }`}
-                                    aria-hidden="true"
-                                  />
-                                  {opt.label}
-                                </button>
-                              );
-                            })}
+                                    onClick={() => item.onModalityChange?.(opt.value)}
+                                  >
+                                    <span
+                                      className={`${styles.segmentDot} ${
+                                        opt.allowed ? styles.dotAllowed : styles.dotBlocked
+                                      }`}
+                                      aria-hidden="true"
+                                    />
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {activeModalityDesc && (
+                              <span className={styles.modalityDesc}>{activeModalityDesc}</span>
+                            )}
                           </div>
                         )}
 
-                        {showDrop && (
-                          <Button
-                            label={item.dropLabel ?? "Dar de baja"}
-                            variant="danger"
-                            size="sm"
-                            isLoading={item.isLoading}
-                            ariaLabel={`${item.dropLabel ?? "Dar de baja"}: ${item.subjectName}`}
-                            onClick={item.onDrop}
-                          />
-                        )}
+                        <div className={styles.actionButtons}>
+                          {showPrintReceipt && (
+                            <Button
+                              label="Ver comprobante"
+                              icon={Printer}
+                              variant="secondary"
+                              size="sm"
+                              ariaLabel={`Ver comprobante de ${item.subjectName}`}
+                              onClick={item.onPrintReceipt}
+                            />
+                          )}
 
-                        {showEnroll && (
-                          <Button
-                            label={enrollLabel}
-                            variant={item.visualState === "BLOCKED" ? "secondary" : "primary"}
-                            size="sm"
-                            isLoading={item.isLoading}
-                            ariaLabel={`${enrollLabel}: ${item.subjectName}`}
-                            onClick={item.onEnroll}
+                          {showDrop && (
+                            <Button
+                              label={item.dropLabel ?? "Dar de baja"}
+                              variant="danger"
+                              size="sm"
+                              isLoading={item.isLoading}
+                              ariaLabel={`${item.dropLabel ?? "Dar de baja"}: ${item.subjectName}`}
+                              onClick={item.onDrop}
+                            />
+                          )}
+
+                          {showEnroll && (
+                            <Button
+                              label={enrollLabel}
+                              variant="primary"
+                              size="sm"
+                              isLoading={item.isLoading}
+                              ariaLabel={`${enrollLabel}: ${item.subjectName}`}
+                              onClick={item.onEnroll}
+                            />
+                          )}
+
+                          {showMissingBtn && (
+                            <Button
+                              label={isExpanded ? "Ocultar detalle" : "Ver qué me falta"}
+                              icon={isExpanded ? ChevronUp : ChevronDown}
+                              iconPosition="right"
+                              variant="secondary"
+                              size="sm"
+                              ariaLabel={`Ver qué me falta para anotarme en ${item.subjectName}`}
+                              onClick={() => toggleBlocked(item.id)}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {isExpanded && (
+                      <div className={styles.reasonsPanel}>
+                        {item.reasons && item.reasons.length > 0 ? (
+                          <RejectionReasonList
+                            reasons={item.reasons}
+                            title="Requisitos pendientes para anotarte:"
+                          />
+                        ) : (
+                          <Callout
+                            variant="info"
+                            message={
+                              item.summaryHint ??
+                              "Todavía no cumplís los requisitos para anotarte en esta instancia."
+                            }
                           />
                         )}
                       </div>

@@ -34,6 +34,27 @@ export function formatUserFullName(user: Pick<IUserPublic, "firstName" | "lastNa
   return `${user.firstName} ${user.lastName}`.trim();
 }
 
+export function getUserInitials(
+  firstName?: string | null,
+  lastName?: string | null,
+  fallback?: string | null,
+): string {
+  const first = firstName?.trim().charAt(0) ?? "";
+  const last = lastName?.trim().charAt(0) ?? "";
+  if (first || last) return `${first}${last}`.toUpperCase();
+  const alt = fallback?.trim().charAt(0) ?? "U";
+  return alt.toUpperCase();
+}
+
+export function getDisplayFirstName(
+  profile?: Pick<IUserPublic, "firstName"> | null,
+  fallbackEmail?: string | null,
+): string {
+  if (profile?.firstName?.trim()) return profile.firstName.trim();
+  if (fallbackEmail?.includes("@")) return fallbackEmail.split("@")[0];
+  return "";
+}
+
 export type UserStatusFilter = "ALL" | UserStatus;
 
 export function filterUsers(

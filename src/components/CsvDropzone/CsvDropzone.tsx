@@ -102,7 +102,7 @@ export function CsvDropzone({
             <p className={styles.dropTitle}>Arrastrá tu archivo CSV acá o seleccionalo desde tu equipo</p>
             <p className={styles.dropHint}>
               Columnas obligatorias: <strong>dni, nombre, apellido, email</strong> (opcional:{" "}
-              <strong>cohorte</strong>). Compatible con separador coma o punto y coma de Excel.
+              <strong>año de ingreso / cohorte</strong>). En Excel, guardá usando «CSV UTF-8 (delimitado por comas)».
             </p>
           </div>
           <div className={styles.dropActions}>

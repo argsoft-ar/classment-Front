@@ -3,8 +3,7 @@ import { Breadcrumbs } from "../../components/Breadcrumbs/Breadcrumbs";
 import { Stack } from "../../components/Stack/Stack";
 import { Callout } from "../../components/Callout/Callout";
 import { LoadingState } from "../../components/LoadingState/LoadingState";
-import { PageSection } from "../../components/PageSection/PageSection";
-import { Form } from "../../components/Form/Form";
+import { InstitutionSettingsView } from "../../components/InstitutionSettingsView/InstitutionSettingsView";
 import { useInstitutionSettings } from "../../hooks/useInstitutionSettings";
 import { ROUTES } from "../../config/navigation.config";
 
@@ -18,28 +17,20 @@ export function InstitutionPage() {
       />
       <Header
         title="Configuración institucional"
-        subtitle="Datos del instituto y reglas académicas (solo SuperAdmin)"
+        subtitle="Datos del instituto y reglas académicas · Solo administrador principal"
       />
       {settings.error && <Callout variant="danger" message={settings.error} />}
 
       {settings.isLoading ? (
-        <LoadingState message="Cargando configuración..." />
+        <LoadingState message="Cargando configuración del instituto..." />
       ) : (
-        <PageSection
-          variant="surface"
-          title="Parámetros"
-          description="Los cambios impactan en la validación de inscripciones de todos los alumnos."
-        >
-          <Form
-            fields={settings.fields}
-            values={settings.values}
-            errors={settings.errors}
-            onChange={settings.onChange}
-            onSubmit={settings.onSubmit}
-            submitLabel="Guardar configuración"
-            isLoading={settings.isSaving}
-          />
-        </PageSection>
+        <InstitutionSettingsView
+          values={settings.values}
+          errors={settings.errors}
+          onChange={settings.onChange}
+          onSubmit={settings.onSubmit}
+          isSaving={settings.isSaving}
+        />
       )}
     </Stack>
   );

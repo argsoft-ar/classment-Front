@@ -1,11 +1,11 @@
 import { useCallback, useState } from "react";
 import { useAsyncData } from "./useAsyncData";
+import { useAuth } from "./useAuth";
 import { useForm } from "./useForm";
 import { useNotify } from "./useNotify";
 import { institutionService } from "../services/institution.service";
 import { getErrorMessage, getFieldErrors } from "../utils/error.utils";
 import type { IInstitutionConfig } from "../interfaces/institution.interface";
-import type { FormField } from "../components/Form/Form";
 
 type InstitutionFormValues = {
   name: string;
@@ -27,20 +27,6 @@ const EMPTY_VALUES: InstitutionFormValues = {
   validateFinalCorrelatives: "true",
 };
 
-const FIELDS: FormField[] = [
-  { name: "name", label: "Nombre del instituto", type: "text", required: true },
-  { name: "cue", label: "CUE", type: "text", required: true },
-  { name: "address", label: "Dirección", type: "text", required: true },
-  { name: "passingGrade", label: "Nota mínima de aprobación", type: "number", min: 1, max: 10, required: true },
-  { name: "allowsPromotion", label: "Permite promoción directa", type: "checkbox" },
-  { name: "promotionGrade", label: "Nota de promoción (si aplica)", type: "number", min: 1, max: 10 },
-  {
-    name: "validateFinalCorrelatives",
-    label: "Validar correlatividades para rendir finales",
-    type: "checkbox",
-  },
-];
-
 function toFormValues(config: IInstitutionConfig): InstitutionFormValues {
   return {
     name: config.name,
@@ -57,20 +43,25 @@ const isGrade = (value: number) => Number.isInteger(value) && value >= 1 && valu
 
 function validateInstitution(values: InstitutionFormValues): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (!values.name.trim()) errors.name = "Requerido";
-  if (!values.cue.trim()) errors.cue = "Requerido";
-  if (!values.address.trim()) errors.address = "Requerido";
-  if (!isGrade(Number(values.passingGrade))) errors.passingGrade = "Entre 1 y 10";
-  if (values.promotionGrade && !isGrade(Number(values.promotionGrade))) {
-    errors.promotionGrade = "Entre 1 y 10";
-  }
-  if (values.allowsPromotion === "true" && !values.promotionGrade) {
-    errors.promotionGrade = "Requerida si se permite promoción";
+  if (!values.name.trim()) errors.name = "Ingresá el nombre del instituto";
+  if (!values.cue.trim()) errors.cue = "Ingresá el CUE";
+  if (!values.address.trim()) errors.address = "Ingresá la dirección";
+  if (!isGrade(Number(values.passingGrade))) errors.passingGrade = "Debe ser un número entero entre 1 y 10";
+  if (values.allowsPromotion === "true") {
+    const promo = Number(values.promotionGrade);
+    if (!values.promotionGrade) {
+      errors.promotionGrade = "Requerida si habilitás promoción directa";
+    } else if (!isGrade(promo)) {
+      errors.promotionGrade = "Debe ser un número entero entre 1 y 10";
+    } else if (isGrade(Number(values.passingGrade)) && promo < Number(values.passingGrade)) {
+      errors.promotionGrade = "Debe ser mayor o igual a la nota mínima de aprobación";
+    }
   }
   return errors;
 }
 
 export function useInstitutionSettings() {
+  const { refreshSessionInfo } = useAuth();
   const notify = useNotify();
   const form = useForm<InstitutionFormValues>(EMPTY_VALUES, validateInstitution);
   const [isSaving, setIsSaving] = useState(false);
@@ -83,20 +74,29 @@ export function useInstitutionSettings() {
   }, [reset]);
   const { data, isLoading, error, setData } = useAsyncData(loader);
 
+  const onChange = (name: string, value: string) => {
+    form.handleChange(name, value);
+    if (name === "allowsPromotion" && value === "false") {
+      form.handleChange("promotionGrade", "");
+    }
+  };
+
   const onSubmit = handleSubmit(async (values) => {
     setIsSaving(true);
     try {
+      const allowsPromo = values.allowsPromotion === "true";
       const updated = await institutionService.update({
         name: values.name.trim(),
         cue: values.cue.trim(),
         address: values.address.trim(),
-        allowsPromotion: values.allowsPromotion === "true",
+        allowsPromotion: allowsPromo,
         passingGrade: Number(values.passingGrade),
-        promotionGrade: values.promotionGrade ? Number(values.promotionGrade) : null,
+        promotionGrade: allowsPromo && values.promotionGrade ? Number(values.promotionGrade) : null,
         validateFinalCorrelatives: values.validateFinalCorrelatives === "true",
       });
       setData(updated);
       reset(toFormValues(updated));
+      await refreshSessionInfo();
       notify("Configuración institucional guardada", "success");
     } catch (err) {
       setErrors(getFieldErrors(err));
@@ -109,10 +109,9 @@ export function useInstitutionSettings() {
   return {
     isLoading: isLoading && !data,
     error,
-    fields: FIELDS,
     values: form.values,
     errors: form.errors,
-    onChange: form.handleChange,
+    onChange,
     onSubmit,
     isSaving,
   };

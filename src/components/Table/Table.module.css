@@ -2,10 +2,13 @@
 .wrapper {
   position: relative;
   width: 100%;
-  max-height: var(--table-max-height, 600px);
+  border-radius: var(--radius-lg);
+}
+
+.wrapperScrollable {
+  max-height: var(--table-max-height);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: var(--radius-lg);
 }
 
 .wrapper:focus-visible {
@@ -100,11 +103,15 @@
 /* Desktop: tabla tradicional */
 @media (min-width: 641px) {
   .wrapper {
-    overflow: auto;
+    overflow-x: auto;
     background-color: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
+  }
+
+  .wrapperScrollable {
+    overflow-y: auto;
   }
 
   .wrapper:focus-visible {

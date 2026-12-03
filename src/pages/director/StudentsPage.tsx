@@ -1,11 +1,13 @@
 import { useNavigate } from "react-router-dom";
-import { Upload } from "lucide-react";
+import { Ban, BookOpen, CheckCircle2, KeyRound, Pencil, Upload } from "lucide-react";
 import { Header } from "../../components/Header/Header";
 import { Breadcrumbs } from "../../components/Breadcrumbs/Breadcrumbs";
 import { Stack } from "../../components/Stack/Stack";
 import { Table, type TableColumn } from "../../components/Table/Table";
 import { CellStack } from "../../components/CellStack/CellStack";
+import { Button } from "../../components/Button/Button";
 import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
+import { ActionMenu, type ActionMenuItem } from "../../components/ActionMenu/ActionMenu";
 import { Callout } from "../../components/Callout/Callout";
 import { FilterBar } from "../../components/FilterBar/FilterBar";
 import { SearchInput } from "../../components/SearchInput/SearchInput";
@@ -52,12 +54,12 @@ export function StudentsPage() {
     },
     {
       key: "career",
-      header: "Carrera",
+      header: "Carrera e ingreso",
       render: (s) =>
         s.careers[0] ? (
           <CellStack
             primary={s.careers[0].careerName}
-            secondary={`Cohorte ${s.careers[0].cohortYear}`}
+            secondary={`Año de ingreso ${s.careers[0].cohortYear}`}
           />
         ) : (
           "—"
@@ -80,45 +82,73 @@ export function StudentsPage() {
       header: "Acciones",
       align: "right",
       nowrap: true,
-      render: (s) => (
-        <ButtonGroup
-          align="end"
-          nowrap
-          actions={[
-            {
-              label: "Historial",
-              size: "sm",
-              ariaLabel: `Historial (Día Cero) de ${s.firstName} ${s.lastName}`,
-              onClick: () => goToHistory(s),
-            },
-            {
-              label: "Editar",
-              size: "sm",
-              variant: "secondary",
-              ariaLabel: `Editar a ${s.firstName} ${s.lastName}`,
-              onClick: () => openEdit(s),
-            },
-            {
-              label: s.status === "INVITED" ? "Activar" : "Clave",
-              size: "sm",
-              variant: "secondary",
-              ariaLabel: `Restablecer contraseña de ${s.firstName} ${s.lastName}`,
-              onClick: () => openPasswordReset(s),
-            },
-            ...(s.status !== "INVITED"
-              ? [
-                  {
-                    label: s.status === "ACTIVE" ? "Desactivar" : "Reactivar",
-                    size: "sm" as const,
-                    variant: s.status === "ACTIVE" ? ("danger" as const) : ("secondary" as const),
-                    ariaLabel: `${s.status === "ACTIVE" ? "Desactivar" : "Reactivar"} a ${s.firstName} ${s.lastName}`,
-                    onClick: () => toggleStatus(s),
-                  },
-                ]
-              : []),
-          ]}
-        />
-      ),
+      render: (s) => {
+        const isInvited = s.status === "INVITED";
+        const menuItems: ActionMenuItem[] = [
+          ...(isInvited
+            ? [
+                {
+                  id: "history",
+                  label: "Historial académico",
+                  icon: BookOpen,
+                  onClick: () => goToHistory(s),
+                },
+              ]
+            : []),
+          {
+            id: "edit",
+            label: "Editar datos",
+            icon: Pencil,
+            onClick: () => openEdit(s),
+          },
+          ...(!isInvited
+            ? [
+                {
+                  id: "password",
+                  label: "Cambiar clave",
+                  icon: KeyRound,
+                  onClick: () => openPasswordReset(s),
+                },
+                {
+                  id: "toggle-status",
+                  label: s.status === "ACTIVE" ? "Desactivar cuenta" : "Reactivar cuenta",
+                  icon: s.status === "ACTIVE" ? Ban : CheckCircle2,
+                  variant: s.status === "ACTIVE" ? ("danger" as const) : ("default" as const),
+                  dividerBefore: true,
+                  onClick: () => toggleStatus(s),
+                },
+              ]
+            : []),
+        ];
+
+        return (
+          <Stack direction="row" gap="xs" align="center" justify="end">
+            {isInvited ? (
+              <Button
+                label="Crear clave"
+                icon={KeyRound}
+                size="sm"
+                variant="primary"
+                ariaLabel={`Crear clave para ${s.firstName} ${s.lastName}`}
+                onClick={() => openPasswordReset(s)}
+              />
+            ) : (
+              <Button
+                label="Historial"
+                icon={BookOpen}
+                size="sm"
+                variant="secondary"
+                ariaLabel={`Historial académico de ${s.firstName} ${s.lastName}`}
+                onClick={() => goToHistory(s)}
+              />
+            )}
+            <ActionMenu
+              ariaLabel={`Más acciones para ${s.firstName} ${s.lastName}`}
+              items={menuItems}
+            />
+          </Stack>
+        );
+      },
     },
   ];
 
@@ -129,14 +159,14 @@ export function StudentsPage() {
       />
       <Header
         title="Alumnos"
-        subtitle="Legajos de alumnos, gestión de credenciales y carga de historial previo"
+        subtitle="Legajos, creación de claves e historial académico de materias previas"
         actions={
           <ButtonGroup
             align="end"
             nowrap
             actions={[
               {
-                label: "Importar CSV",
+                label: "Importar desde Excel (CSV)",
                 icon: Upload,
                 variant: "secondary",
                 onClick: () => navigate(ROUTES.director.studentImport),

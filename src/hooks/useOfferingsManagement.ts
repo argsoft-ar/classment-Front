@@ -25,6 +25,7 @@ type OfferingFormValues = {
   teacherId: string;
   examDate: string;
   maxCapacity: string;
+  keepAdding: string;
 };
 
 const INITIAL_VALUES: OfferingFormValues = {
@@ -34,9 +35,12 @@ const INITIAL_VALUES: OfferingFormValues = {
   teacherId: "",
   examDate: "",
   maxCapacity: "",
+  keepAdding: "false",
 };
 
 const ALL_PERIODS = "";
+
+type TeacherFilter = "ALL" | "UNASSIGNED";
 
 function validateOffering(values: OfferingFormValues): Record<string, string> {
   const errors: Record<string, string> = {};
@@ -69,15 +73,26 @@ async function loadOfferingsData() {
 
 export const periodOptionLabel = (p: IEnrollmentPeriod) => formatPeriodTitle(p);
 
+export interface UseOfferingsOptions {
+  initialPeriodFilter?: string;
+  initialUnassignedOnly?: boolean;
+}
+
 export function useOfferingsManagement(
   periods: IEnrollmentPeriod[],
   onPeriodsChanged: () => void,
   requestConfirm: (req: ConfirmRequest) => void,
+  options: UseOfferingsOptions = {},
 ) {
   const notify = useNotify();
   const { data, isLoading, error, reload } = useAsyncData(loadOfferingsData);
-  const [periodFilter, setPeriodFilter] = useState<string>(ALL_PERIODS);
+  const [periodFilter, setPeriodFilter] = useState<string>(
+    options.initialPeriodFilter ?? ALL_PERIODS,
+  );
   const [yearFilter, setYearFilter] = useState<string>("ALL");
+  const [teacherFilter, setTeacherFilter] = useState<TeacherFilter>(
+    options.initialUnassignedOnly ? "UNASSIGNED" : "ALL",
+  );
   const [editingOffering, setEditingOffering] = useState<IOffering | null>(null);
   const modal = useModalForm<OfferingFormValues>(INITIAL_VALUES, validateOffering);
 
@@ -98,12 +113,10 @@ export function useOfferingsManagement(
         value: t.id,
         label:
           t.status === "INVITED"
-            ? `${t.lastName}, ${t.firstName} (Invitado)`
+            ? `${t.lastName}, ${t.firstName} (Sin contraseña)`
             : `${t.lastName}, ${t.firstName}`,
       }));
 
-    // If editing an offering whose currently assigned teacher was deactivated, keep them visible
-    // as the initial selection so the director can edit cupo/date or reassign cleanly.
     if (editingOffering?.teacherId) {
       const assigned = teachers.find((t) => t.id === editingOffering.teacherId);
       if (assigned && assigned.status === "INACTIVE") {
@@ -143,19 +156,30 @@ export function useOfferingsManagement(
     },
     {
       name: "teacherId",
-      label: "Docente (opcional)",
+      label: "Docente a cargo (opcional)",
       type: "select",
       options: teacherOptions,
+      helperText: "Podés asignarlo ahora o dejarlo pendiente para asignarlo después.",
     },
     ...(isFinalPeriod
       ? [{ name: "examDate", label: "Fecha y hora del examen", type: "datetime-local" as const }]
       : []),
     { name: "maxCapacity", label: "Cupo máximo (opcional)", type: "number", min: 1 },
+    ...(!modal.isEditing
+      ? [
+          {
+            name: "keepAdding",
+            label: "Seguir agregando otra materia al guardar",
+            type: "checkbox" as const,
+            helperText:
+              "Mantiene elegidos este período y esta carrera para cargar varias materias o mesas seguidas.",
+          },
+        ]
+      : []),
   ];
 
   const onChange = (name: string, value: string) => {
     modal.handleChange(name, value);
-    // Subject options depend on the selected career.
     if (name === "careerId") modal.handleChange("subjectId", "");
   };
 
@@ -164,6 +188,7 @@ export function useOfferingsManagement(
     modal.openCreate({
       periodId: periodFilter,
       careerId: careers.length === 1 ? careers[0].id : "",
+      keepAdding: "false",
     });
   };
 
@@ -179,12 +204,15 @@ export function useOfferingsManagement(
       teacherId: offering.teacherId ?? "",
       examDate: toDateTimeLocal(offering.examDate),
       maxCapacity: offering.maxCapacity !== null ? String(offering.maxCapacity) : "",
+      keepAdding: "false",
     });
   };
 
+  const shouldKeepOpen = !modal.isEditing && modal.values.keepAdding === "true";
+
   const formModal: FormModalProps = {
     isOpen: modal.isOpen,
-    title: modal.isEditing ? "Editar oferta" : "Nueva oferta",
+    title: modal.isEditing ? "Editar materia / mesa" : "Agregar materia / mesa",
     onClose: () => {
       setEditingOffering(null);
       modal.close();
@@ -194,7 +222,7 @@ export function useOfferingsManagement(
     errors: modal.errors,
     onChange,
     isLoading: modal.isSubmitting,
-    submitLabel: modal.isEditing ? "Guardar cambios" : "Crear oferta",
+    submitLabel: modal.isEditing ? "Guardar cambios" : "Guardar materia / mesa",
     onSubmit: modal.bindSubmit(async (values, editingId) => {
       if (editingId) {
         const nextTeacherId = values.teacherId || null;
@@ -206,14 +234,14 @@ export function useOfferingsManagement(
         const dto: UpdateOfferingDto = {
           maxCapacity: values.maxCapacity ? Number(values.maxCapacity) : null,
           ...(isFinalPeriod && { examDate: fromDateTimeLocal(values.examDate) }),
-          // Skip sending an unchanged inactive teacher so cupo/examDate updates still succeed.
           ...(!(teacherUnchanged && assignedTeacher?.status === "INACTIVE") && {
             teacherId: nextTeacherId,
           }),
         };
 
         await offeringsService.update(editingId, dto);
-        notify("Oferta actualizada", "success");
+        notify("Materia / mesa actualizada", "success");
+        setEditingOffering(null);
       } else {
         await offeringsService.create({
           periodId: values.periodId,
@@ -222,24 +250,32 @@ export function useOfferingsManagement(
           examDate: isFinalPeriod ? fromDateTimeLocal(values.examDate) : null,
           maxCapacity: values.maxCapacity ? Number(values.maxCapacity) : null,
         });
-        notify("Oferta creada", "success");
+        notify("Materia / mesa agregada al período", "success");
+        if (values.keepAdding === "true") {
+          modal.reset({
+            ...INITIAL_VALUES,
+            periodId: values.periodId,
+            careerId: values.careerId,
+            keepAdding: "true",
+          });
+        }
+        setEditingOffering(null);
       }
-      setEditingOffering(null);
       reload();
       onPeriodsChanged();
-    }),
+    }, shouldKeepOpen),
   };
 
   const remove = (offering: IOffering) =>
     requestConfirm({
-      title: "Eliminar oferta",
-      message: `¿Eliminar la oferta de ${offering.subject.name} en ${offering.period.name}?`,
+      title: "Eliminar materia / mesa",
+      message: `¿Eliminar ${offering.subject.name} del período ${offering.period.name}?`,
       confirmLabel: "Eliminar",
       variant: "danger",
       onConfirm: async () => {
         try {
           await offeringsService.delete(offering.id);
-          notify("Oferta eliminada", "success");
+          notify("Materia / mesa eliminada", "success");
           reload();
           onPeriodsChanged();
         } catch (err) {
@@ -251,9 +287,11 @@ export function useOfferingsManagement(
   const byPeriod = (data?.offerings ?? []).filter(
     (o) => periodFilter === ALL_PERIODS || o.periodId === periodFilter,
   );
+  const unassignedCount = byPeriod.filter((o) => o.teacherId === null).length;
   const years = [...new Set(byPeriod.map((o) => o.subject.yearLevel))].sort((a, b) => a - b);
-  const yearFilterGroups: FilterBarGroup[] =
-    years.length > 1
+
+  const filterGroups: FilterBarGroup[] = [
+    ...(years.length > 1
       ? [
           {
             id: "year",
@@ -270,26 +308,46 @@ export function useOfferingsManagement(
             ],
           },
         ]
-      : [];
+      : []),
+    ...(byPeriod.length > 0
+      ? [
+          {
+            id: "teacher-assigned",
+            label: "Docente",
+            value: teacherFilter,
+            onChange: (value: string) =>
+              setTeacherFilter(value === "UNASSIGNED" ? "UNASSIGNED" : "ALL"),
+            options: [
+              { value: "ALL", label: "Todas", count: byPeriod.length },
+              { value: "UNASSIGNED", label: "Sin docente", count: unassignedCount },
+            ],
+          },
+        ]
+      : []),
+  ];
 
-  const offerings =
-    yearFilter === "ALL"
-      ? byPeriod
-      : byPeriod.filter((o) => String(o.subject.yearLevel) === yearFilter);
+  const offerings = byPeriod.filter((o) => {
+    const matchesYear = yearFilter === "ALL" || String(o.subject.yearLevel) === yearFilter;
+    const matchesTeacher = teacherFilter === "ALL" || o.teacherId === null;
+    return matchesYear && matchesTeacher;
+  });
 
   const handlePeriodFilterChange = (value: string) => {
     setPeriodFilter(value);
     setYearFilter("ALL");
   };
 
+  const selectedFilterPeriod = periods.find((p) => p.id === periodFilter) ?? null;
+
   return {
     offerings,
     isLoading,
     error,
-    yearFilterGroups,
+    yearFilterGroups: filterGroups,
+    selectedFilterPeriod,
     filter: {
       name: "periodFilter",
-      label: "Filtrar por período",
+      label: "Período",
       value: periodFilter,
       options: periodOptions,
       placeholder: "Todos los períodos",
