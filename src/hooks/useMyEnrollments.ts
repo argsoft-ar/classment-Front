@@ -1,10 +1,9 @@
 import { useCallback, useState } from "react";
 import { useAsyncData } from "./useAsyncData";
+import { useAuth } from "./useAuth";
 import { useNotify } from "./useNotify";
 import { useConfirm } from "./useConfirm";
 import { enrollmentsService } from "../services/enrollments.service";
-import { institutionService } from "../services/institution.service";
-import { usersService } from "../services/users.service";
 import { getErrorMessage } from "../utils/error.utils";
 import type { IEnrollment } from "../interfaces/enrollment.interface";
 import type { FilterBarGroup } from "../components/FilterBar/FilterBar";
@@ -12,21 +11,15 @@ import type { FilterBarGroup } from "../components/FilterBar/FilterBar";
 type EnrollmentStatusFilter = "ALL" | "ACTIVA" | "CERRADA" | "BAJA";
 
 export function useMyEnrollments() {
+  const { profile, institution } = useAuth();
   const notify = useNotify();
   const confirm = useConfirm();
-  const loader = useCallback(async () => {
-    const [enrollments, institution, student] = await Promise.all([
-      enrollmentsService.getMine(),
-      institutionService.getConfig(),
-      usersService.me(),
-    ]);
-    return { enrollments, institution, student };
-  }, []);
+  const loader = useCallback(() => enrollmentsService.getMine(), []);
   const { data, isLoading, error, reload } = useAsyncData(loader);
   const [statusFilter, setStatusFilter] = useState<EnrollmentStatusFilter>("ALL");
   const [receiptEnrollment, setReceiptEnrollment] = useState<IEnrollment | null>(null);
 
-  const allEnrollments = data?.enrollments ?? [];
+  const allEnrollments = data ?? [];
   const activeCount = allEnrollments.filter((e) => e.status === "ACTIVA").length;
   const closedCount = allEnrollments.filter((e) => e.status === "CERRADA").length;
   const droppedCount = allEnrollments.filter((e) => e.status === "BAJA").length;
@@ -81,8 +74,8 @@ export function useMyEnrollments() {
     canDrop: (enrollment: IEnrollment) => enrollment.status === "ACTIVA",
     canPrintReceipt: (enrollment: IEnrollment) => enrollment.status !== "BAJA",
     receiptEnrollment,
-    institution: data?.institution,
-    student: data?.student,
+    institution: institution ?? undefined,
+    student: profile ?? undefined,
     openReceipt: (enrollment: IEnrollment) => setReceiptEnrollment(enrollment),
     closeReceipt: () => setReceiptEnrollment(null),
     confirmModal: confirm.modalProps,

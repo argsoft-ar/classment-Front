@@ -20,6 +20,21 @@ export function formatDateTime(value: string | null | undefined): string {
   });
 }
 
+/** Formats either an ISO timestamp or a date-only YYYY-MM-DD string (exam dates). */
+export function formatExamDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (dateOnly) {
+    const date = new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    return date.toLocaleDateString("es-AR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+  }
+  return formatDateTime(value);
+}
+
 /** ISO string → value for <input type="datetime-local"> (local time). */
 export function toDateTimeLocal(value: string | Date | null | undefined): string {
   if (!value) return "";

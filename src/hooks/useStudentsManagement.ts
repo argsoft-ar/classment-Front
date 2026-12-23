@@ -18,6 +18,7 @@ import {
   buildUserStatusFilterGroup,
   filterUsers,
   formatUserFullName,
+  parseUserStatusFilter,
   validateBaseUser,
   type UserStatusFilter,
 } from "../utils/user.utils";
@@ -43,11 +44,6 @@ const INITIAL_VALUES: StudentFormValues = {
   cohortYear: String(CURRENT_YEAR),
   password: "",
 };
-
-function parseInitialStatus(raw: string | null): UserStatusFilter {
-  if (raw === "INVITED" || raw === "ACTIVE" || raw === "INACTIVE") return raw;
-  return "ALL";
-}
 
 function validateStudent(values: StudentFormValues, isEditing: boolean): Record<string, string> {
   const errors = validateBaseUser(values, isEditing);
@@ -76,7 +72,7 @@ export function useStudentsManagement() {
   const confirm = useConfirm();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<UserStatusFilter>(() =>
-    parseInitialStatus(searchParams.get("estado")),
+    parseUserStatusFilter(searchParams.get("estado")),
   );
   const [careerFilter, setCareerFilter] = useState("ALL");
 

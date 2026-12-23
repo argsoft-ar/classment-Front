@@ -1,10 +1,11 @@
-import { useId, useState, type FormEvent } from "react";
-import { Check, Copy, Eye, EyeOff, KeyRound } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Check, Copy } from "lucide-react";
 import { Modal } from "../Modal/Modal";
 import { Callout } from "../Callout/Callout";
 import { Button } from "../Button/Button";
+import { PasswordGeneratorField } from "../PasswordGeneratorField/PasswordGeneratorField";
+import { useClipboardCopy } from "../../hooks/useClipboardCopy";
 import type { IUserPublic } from "../../interfaces/user.interface";
-import { generateTemporaryPassword } from "../../utils/password.utils";
 import styles from "./PasswordResetModal.module.css";
 
 export interface PasswordResetModalProps {
@@ -26,38 +27,19 @@ export function PasswordResetModal({
   onClose,
   onCopied,
 }: PasswordResetModalProps) {
-  const inputId = useId();
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(true);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy, resetCopied } = useClipboardCopy({
+    onCopied,
+    onError: () =>
+      setLocalError("No se pudo copiar automáticamente. Seleccionala y copiala manualmente."),
+  });
 
   const handleClose = () => {
     setPassword("");
     setLocalError(null);
-    setCopied(false);
-    setShowPassword(true);
+    resetCopied();
     onClose();
-  };
-
-  const handleGenerate = () => {
-    const generated = generateTemporaryPassword(12);
-    setPassword(generated);
-    setShowPassword(true);
-    setLocalError(null);
-    setCopied(false);
-  };
-
-  const handleCopy = async (text: string) => {
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      onCopied?.();
-      window.setTimeout(() => setCopied(false), 2500);
-    } catch {
-      setLocalError("No se pudo copiar automáticamente. Seleccionala y copiala manualmente.");
-    }
   };
 
   const handleFormSubmit = (e: FormEvent) => {
@@ -118,7 +100,7 @@ export function PasswordResetModal({
                   size="sm"
                   variant="secondary"
                   icon={copied ? Check : Copy}
-                  onClick={() => void handleCopy(savedPassword)}
+                  onClick={() => void copy(savedPassword)}
                 />
               </div>
             </div>
@@ -135,57 +117,22 @@ export function PasswordResetModal({
 
               {error && <Callout variant="danger" message={error} />}
 
-              <div className={styles.fieldGroup}>
-                <label className={styles.label} htmlFor={inputId}>
-                  Nueva contraseña
-                </label>
-                <div className={styles.inputRow}>
-                  <input
-                    id={inputId}
-                    type={showPassword ? "text" : "password"}
-                    className={`${styles.input} ${localError ? styles.inputError : ""}`.trim()}
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      setLocalError(null);
-                      setCopied(false);
-                    }}
-                    placeholder="Mínimo 8 caracteres"
-                    autoComplete="new-password"
-                    disabled={isSubmitting}
-                  />
-                  <button
-                    type="button"
-                    className={styles.iconBtn}
-                    aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                    onClick={() => setShowPassword((v) => !v)}
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-                {localError && <span className={styles.errorText}>{localError}</span>}
-              </div>
-
-              <div className={styles.helperActions}>
-                <Button
-                  label="Generar clave temporal"
-                  size="sm"
-                  variant="secondary"
-                  icon={KeyRound}
-                  onClick={handleGenerate}
-                  disabled={isSubmitting}
-                />
-                {password && (
-                  <Button
-                    label={copied ? "Copiada" : "Copiar"}
-                    size="sm"
-                    variant="secondary"
-                    icon={copied ? Check : Copy}
-                    onClick={() => void handleCopy(password)}
-                    disabled={isSubmitting}
-                  />
-                )}
-              </div>
+              <PasswordGeneratorField
+                label="Nueva contraseña"
+                value={password}
+                onChange={(nextValue) => {
+                  setPassword(nextValue);
+                  setLocalError(null);
+                }}
+                error={localError}
+                generateLabel="Generar clave temporal"
+                disabled={isSubmitting}
+                belowActions
+                onCopied={onCopied}
+                onCopyError={() =>
+                  setLocalError("No se pudo copiar automáticamente. Seleccionala y copiala manualmente.")
+                }
+              />
 
               <div className={styles.submitRow}>
                 <Button

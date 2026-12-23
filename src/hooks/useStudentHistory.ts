@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useAsyncData } from "./useAsyncData";
+import { useAuth } from "./useAuth";
 import { useNotify } from "./useNotify";
+import { useUnsavedChangesWarning } from "./useUnsavedChangesWarning";
 import { academicRecordsService } from "../services/academic-records.service";
-import { institutionService } from "../services/institution.service";
 import { getErrorMessage } from "../utils/error.utils";
 import { ORIGIN_LABELS } from "../utils/labels.utils";
-import {
-  buildProgressItems,
-  buildYearFilterGroups,
-} from "../utils/progress.utils";
+import { buildYearFilterGroups } from "../utils/progress.utils";
 import type {
   GridStatus,
   IGridEntry,
@@ -65,37 +63,25 @@ function isGridChoice(value: string): value is GridChoice {
 }
 
 export function useStudentHistory(studentId: string) {
+  const { institution } = useAuth();
   const notify = useNotify();
-  const loader = useCallback(async () => {
-    const [progress, institution] = await Promise.all([
-      academicRecordsService.getByStudent(studentId),
-      institutionService.getConfig(),
-    ]);
-    return { progress, institution };
-  }, [studentId]);
-  const { data, isLoading, error, setData } = useAsyncData(loader);
+  const loader = useCallback(
+    () => academicRecordsService.getByStudent(studentId),
+    [studentId],
+  );
+  const { data: progress, isLoading, error, setData } = useAsyncData(loader);
   const [edits, setEdits] = useState<Record<string, GridChoice>>({});
   const [yearFilter, setYearFilter] = useState<string>("ALL");
   const [isSaving, setIsSaving] = useState(false);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
 
-  const progress = data?.progress;
   const career = progress?.careers[0] ?? null;
   const years = career?.years ?? [];
   const visibleYears =
     yearFilter === "ALL" ? years : years.filter((y) => String(y.yearLevel) === yearFilter);
 
   const changedCount = Object.keys(edits).length;
-
-  useEffect(() => {
-    if (changedCount === 0) return;
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [changedCount]);
+  useUnsavedChangesWarning(changedCount > 0);
 
   const findSubject = (subjectId: string): ISubjectProgress | undefined =>
     years.flatMap((y) => y.subjects).find((s) => s.subjectId === subjectId);
@@ -142,7 +128,7 @@ export function useStudentHistory(studentId: string) {
     setIsSaving(true);
     try {
       const updated = await academicRecordsService.bulkUpsert(studentId, { records });
-      if (data) setData({ ...data, progress: updated });
+      setData(updated);
       setEdits({});
       notify(
         `Historial guardado: ${records.length} ${records.length === 1 ? "materia actualizada" : "materias actualizadas"}`,
@@ -172,13 +158,9 @@ export function useStudentHistory(studentId: string) {
   }));
 
   const student = progress?.student;
-  const totalSubjects = career?.summary.total ?? 0;
-  const approvedSubjects = career?.summary.aprobadas ?? 0;
-  const completionPct =
-    totalSubjects > 0 ? Math.round((approvedSubjects / totalSubjects) * 100) : 0;
 
   return {
-    isLoading: isLoading && !data,
+    isLoading: isLoading && !progress,
     error,
     title: student
       ? `Historial académico de ${student.firstName} ${student.lastName}`
@@ -187,15 +169,12 @@ export function useStudentHistory(studentId: string) {
       ? `${career.careerName} · Año de ingreso ${career.cohortYear} · DNI ${student?.dni ?? ""}`
       : "",
     hasCareer: career !== null,
+    summary: career?.summary ?? null,
     progress,
-    institution: data?.institution,
-    approvedSubjects,
-    totalSubjects,
-    completionPct,
+    institution: institution ?? undefined,
     isPrintOpen,
     openPrint: () => setIsPrintOpen(true),
     closePrint: () => setIsPrintOpen(false),
-    summaryItems: career ? buildProgressItems(career.summary) : [],
     filterGroups: buildYearFilterGroups(years, yearFilter, setYearFilter),
     groups,
     editOptions: HISTORY_EDIT_OPTIONS,

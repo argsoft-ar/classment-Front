@@ -8,8 +8,7 @@ import { LoadingState } from "../../components/LoadingState/LoadingState";
 import { EmptyState } from "../../components/EmptyState/EmptyState";
 import { FilterBar } from "../../components/FilterBar/FilterBar";
 import { PageSection } from "../../components/PageSection/PageSection";
-import { ProgressBar } from "../../components/ProgressBar/ProgressBar";
-import { ProgressSummary } from "../../components/ProgressSummary/ProgressSummary";
+import { CareerProgressOverview } from "../../components/CareerProgressOverview/CareerProgressOverview";
 import { SubjectStatusGrid } from "../../components/SubjectStatusGrid/SubjectStatusGrid";
 import { Button } from "../../components/Button/Button";
 import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
@@ -68,29 +67,19 @@ export function StudentHistoryPage() {
 
       {history.isLoading ? (
         <LoadingState message="Cargando historial académico..." />
-      ) : !history.hasCareer ? (
+      ) : !history.hasCareer || !history.summary ? (
         <EmptyState
           title="El alumno no tiene carrera asignada"
           description="Asigná una carrera para poder cargar su historial académico."
         />
       ) : (
         <Stack gap="lg">
-          <PageSection variant="surface" title="Avance guardado">
-            <Stack gap="md">
-              <ProgressBar
-                value={history.approvedSubjects}
-                max={history.totalSubjects}
-                label={`${history.completionPct}% de la carrera completada`}
-                sublabel={`${history.approvedSubjects} de ${history.totalSubjects} materias aprobadas`}
-                tone="success"
-                size="md"
-              />
-              <ProgressSummary
-                items={history.summaryItems}
-                ariaLabel="Resumen guardado del alumno"
-              />
-            </Stack>
-          </PageSection>
+          <CareerProgressOverview
+            title="Avance guardado"
+            summary={history.summary}
+            ariaLabel="Resumen guardado del alumno"
+            size="md"
+          />
 
           <PageSection
             variant="surface"

@@ -7,6 +7,7 @@ export interface AuthContextValue {
   user: DecodedToken | null;
   profile: IUserPublic | null;
   institution: IInstitutionConfig | null;
+  isSessionLoading: boolean;
   token: string | null;
   isAuthenticated: boolean;
   login: (token: string) => DecodedToken | null;

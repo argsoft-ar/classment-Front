@@ -2,7 +2,7 @@ import type { CorrelativeScope, RequiredStatus } from "../interfaces/correlative
 import type { PeriodType } from "../interfaces/enrollment-period.interface";
 import type { EnrollmentModality } from "../interfaces/offering.interface";
 import type { EnrollmentResult } from "../interfaces/enrollment.interface";
-import type { GridOrigin, RecordOrigin } from "../interfaces/academic-record.interface";
+import type { RecordOrigin } from "../interfaces/academic-record.interface";
 import type { UserStatus } from "../interfaces/user.interface";
 
 export interface Option<V extends string = string> {
@@ -52,11 +52,6 @@ export const USER_STATUS_LABELS: Record<UserStatus, string> = {
 
 export const toOptions = <V extends string>(labels: Record<V, string>): Option<V>[] =>
   (Object.keys(labels) as V[]).map((value) => ({ value, label: labels[value] }));
-
-export const GRID_ORIGIN_OPTIONS: Option<GridOrigin>[] = [
-  { value: "CARGA_INICIAL", label: "Carga inicial (historial previo)" },
-  { value: "EQUIVALENCIA", label: "Equivalencia (solo materias aprobadas)" },
-];
 
 export const yearLabel = (yearLevel: number): string => `${yearLevel}° Año`;
 

@@ -1,4 +1,7 @@
-import { CheckCircle2, Info } from "lucide-react";
+import type { FormEvent } from "react";
+import { CheckCircle2 } from "lucide-react";
+import { Button } from "../Button/Button";
+import { Callout } from "../Callout/Callout";
 import styles from "./InstitutionSettingsView.module.css";
 
 export interface InstitutionValues {
@@ -15,7 +18,7 @@ export interface InstitutionSettingsViewProps {
   values: InstitutionValues;
   errors: Record<string, string>;
   onChange: (name: string, value: string) => void;
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: (e: FormEvent) => void;
   isSaving?: boolean;
 }
 
@@ -208,20 +211,21 @@ export function InstitutionSettingsView({
           </div>
         </section>
 
-        <aside className={styles.summaryCard} aria-label="Resumen en vivo">
-          <div className={styles.summaryHeader}>
-            <Info size={18} aria-hidden="true" className={styles.summaryIcon} />
-            <span className={styles.summaryTitle}>Resumen en vivo antes de guardar</span>
-          </div>
-          <p className={styles.summaryText}>{buildLiveSummary(values)}</p>
-        </aside>
+        <Callout
+          variant="info"
+          title="Resumen en vivo antes de guardar"
+          message={buildLiveSummary(values)}
+        />
       </div>
 
       <div className={styles.actions}>
-        <button type="submit" className={styles.submitBtn} disabled={isSaving}>
-          <CheckCircle2 size={18} aria-hidden="true" />
-          <span>{isSaving ? "Guardando..." : "Guardar configuración"}</span>
-        </button>
+        <Button
+          type="submit"
+          label="Guardar configuración"
+          loadingLabel="Guardando..."
+          icon={CheckCircle2}
+          isLoading={isSaving}
+        />
       </div>
     </form>
   );
