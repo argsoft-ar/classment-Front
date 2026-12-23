@@ -5,6 +5,7 @@ import { StatusBadge, type BadgeStatus } from "../StatusBadge/StatusBadge";
 import { RejectionReasonList } from "../RejectionReasonList/RejectionReasonList";
 import type { RejectionReason } from "../RejectionReasonList/RejectionReason.types";
 import { Callout } from "../Callout/Callout";
+import { formatExamDate } from "../../utils/date.utils";
 import { yearLabel } from "../../utils/labels.utils";
 import styles from "./OfferingList.module.css";
 
@@ -63,28 +64,6 @@ const BADGE_BY_STATE: Record<OfferingRowVisualState, BadgeStatus> = {
   CURSANDO: "CURSANDO",
   BLOCKED: "BLOQUEADA",
 };
-
-function formatExamDate(value: string): string {
-  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  const date = dateOnly
-    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
-    : new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-
-  return dateOnly
-    ? date.toLocaleDateString("es-AR", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      })
-    : date.toLocaleString("es-AR", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-}
 
 function isCompletedState(state: OfferingRowVisualState): boolean {
   return (

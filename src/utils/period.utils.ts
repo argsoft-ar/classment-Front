@@ -20,13 +20,19 @@ export const PERIOD_STATE_BADGE: Record<PeriodState, { status: BadgeStatus; labe
   INACTIVE: { status: "BAJA", label: "Desactivado" },
 };
 
+/** Human-readable countdown until a period's closing timestamp. */
+export function formatDaysUntilClose(endsAt: string, capitalize = false): string {
+  const diffMs = new Date(endsAt).getTime() - Date.now();
+  const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  const prefix = capitalize ? "Cierra" : "cierra";
+  if (days <= 0) return `${prefix} hoy`;
+  if (days === 1) return `${prefix} mañana`;
+  return `${prefix} en ${days} días`;
+}
+
 export function formatPeriodStatusLabel(
   period: IEnrollmentPeriod & { state: PeriodState },
 ): string {
   if (period.state !== "OPEN") return PERIOD_STATE_BADGE[period.state].label;
-  const diffMs = new Date(period.endsAt).getTime() - Date.now();
-  const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-  if (days <= 0) return "Abierto · cierra hoy";
-  if (days === 1) return "Abierto · cierra mañana";
-  return `Abierto · cierra en ${days} días`;
+  return `Abierto · ${formatDaysUntilClose(period.endsAt)}`;
 }

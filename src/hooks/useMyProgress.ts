@@ -1,13 +1,12 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAsyncData } from "./useAsyncData";
+import { useAuth } from "./useAuth";
 import { academicRecordsService } from "../services/academic-records.service";
-import { institutionService } from "../services/institution.service";
 import { enrollmentPeriodsService } from "../services/enrollment-periods.service";
 import { formatDate } from "../utils/date.utils";
 import { formatPeriodTitle, PERIOD_TYPE_LABELS } from "../utils/labels.utils";
 import {
-  buildProgressItems,
   buildYearFilterGroups,
   toStatusGroups,
 } from "../utils/progress.utils";
@@ -34,14 +33,14 @@ function buildOpenPeriodBanner(openPeriods: IEnrollmentPeriod[]) {
 }
 
 export function useMyProgress() {
+  const { institution } = useAuth();
   const navigate = useNavigate();
   const loader = useCallback(async () => {
-    const [progress, institution, openPeriods] = await Promise.all([
+    const [progress, openPeriods] = await Promise.all([
       academicRecordsService.getMine(),
-      institutionService.getConfig(),
       enrollmentPeriodsService.getOpen().catch(() => [] as IEnrollmentPeriod[]),
     ]);
-    return { progress, institution, openPeriods };
+    return { progress, openPeriods };
   }, []);
   const { data, isLoading, error } = useAsyncData(loader);
   const [yearFilter, setYearFilter] = useState<string>("ALL");
@@ -53,27 +52,19 @@ export function useMyProgress() {
   const visibleYears =
     yearFilter === "ALL" ? years : years.filter((y) => String(y.yearLevel) === yearFilter);
 
-  const totalSubjects = career?.summary.total ?? 0;
-  const approvedSubjects = career?.summary.aprobadas ?? 0;
-  const completionPct =
-    totalSubjects > 0 ? Math.round((approvedSubjects / totalSubjects) * 100) : 0;
-
   return {
     isLoading: isLoading && !data,
     error,
     title: progress ? `Hola, ${progress.student.firstName}` : "Mi carrera",
     subtitle: career ? `${career.careerName} · Año de ingreso ${career.cohortYear}` : "",
     hasCareer: career !== null,
+    summary: career?.summary ?? null,
     progress,
-    institution: data?.institution,
+    institution: institution ?? undefined,
     openBanner: buildOpenPeriodBanner(data?.openPeriods ?? []),
-    approvedSubjects,
-    totalSubjects,
-    completionPct,
     isPrintOpen,
     openPrint: () => setIsPrintOpen(true),
     closePrint: () => setIsPrintOpen(false),
-    summaryItems: career ? buildProgressItems(career.summary) : [],
     filterGroups: buildYearFilterGroups(years, yearFilter, setYearFilter),
     groups: career ? toStatusGroups(visibleYears) : [],
     goToEnrollment: () => navigate(ROUTES.student.enrollment),

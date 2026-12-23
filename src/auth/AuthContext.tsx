@@ -91,19 +91,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const profile = token && loadedSession?.token === token ? loadedSession.profile : null;
   const institution = token && loadedSession?.token === token ? loadedSession.institution : null;
+  const isSessionLoading = Boolean(token && loadedSession?.token !== token);
 
   const value = useMemo(
     () => ({
       user,
       profile,
       institution,
+      isSessionLoading,
       token,
       isAuthenticated: user !== null,
       login,
       logout,
       refreshSessionInfo,
     }),
-    [user, profile, institution, token, login, logout, refreshSessionInfo],
+    [user, profile, institution, isSessionLoading, token, login, logout, refreshSessionInfo],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

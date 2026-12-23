@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useAsyncData } from "./useAsyncData";
 import { useAuth } from "./useAuth";
 import { useForm } from "./useForm";
 import { useNotify } from "./useNotify";
@@ -66,9 +65,8 @@ const PASSWORD_FIELDS: FormField[] = [
 ];
 
 export function useAccountPage() {
-  const { user: tokenUser, login } = useAuth();
+  const { user: tokenUser, profile, isSessionLoading, login } = useAuth();
   const notify = useNotify();
-  const { data: profile, isLoading, error } = useAsyncData(usersService.me);
   const [isSaving, setIsSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const form = useForm<PasswordFormValues>(INITIAL_VALUES, validatePasswordChange);
@@ -95,10 +93,15 @@ export function useAccountPage() {
     }
   });
 
+  const error =
+    !isSessionLoading && !profile
+      ? "No se pudieron cargar los datos personales."
+      : null;
+
   return {
     homePath: getHomePath(tokenUser?.role),
     profile,
-    isLoading,
+    isLoading: isSessionLoading && !profile,
     error,
     fields: PASSWORD_FIELDS,
     values: form.values,

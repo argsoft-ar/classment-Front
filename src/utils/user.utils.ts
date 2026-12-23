@@ -57,6 +57,12 @@ export function getDisplayFirstName(
 
 export type UserStatusFilter = "ALL" | UserStatus;
 
+/** Parses `?estado=` query parameters safely into a valid UserStatusFilter. */
+export function parseUserStatusFilter(raw: string | null): UserStatusFilter {
+  if (raw === "INVITED" || raw === "ACTIVE" || raw === "INACTIVE") return raw;
+  return "ALL";
+}
+
 export function filterUsers(
   users: IUserPublic[],
   options: { query: string; status: UserStatusFilter; careerId?: string },

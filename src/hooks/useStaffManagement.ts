@@ -16,6 +16,7 @@ import {
   buildUserStatusFilterGroup,
   filterUsers,
   formatUserFullName,
+  parseUserStatusFilter,
   validateBaseUser,
   type UserStatusFilter,
 } from "../utils/user.utils";
@@ -43,11 +44,6 @@ interface UseStaffManagementOptions {
   singularLabel: string;
 }
 
-function parseInitialStatus(raw: string | null): UserStatusFilter {
-  if (raw === "INVITED" || raw === "ACTIVE" || raw === "INACTIVE") return raw;
-  return "ALL";
-}
-
 export function useStaffManagement({ role, singularLabel }: UseStaffManagementOptions) {
   const { user: currentUser } = useAuth();
   const [searchParams] = useSearchParams();
@@ -55,7 +51,7 @@ export function useStaffManagement({ role, singularLabel }: UseStaffManagementOp
   const confirm = useConfirm();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<UserStatusFilter>(() =>
-    parseInitialStatus(searchParams.get("estado")),
+    parseUserStatusFilter(searchParams.get("estado")),
   );
 
   const fetcher = useCallback(() => usersService.getAll({ role }), [role]);

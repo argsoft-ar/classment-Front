@@ -12,7 +12,7 @@ import { RoleLevel } from "../types/rbac.types";
 import { formatDate } from "../utils/date.utils";
 import { formatPeriodTitle } from "../utils/labels.utils";
 import { getDisplayFirstName } from "../utils/user.utils";
-import { getPeriodState } from "../utils/period.utils";
+import { formatDaysUntilClose, getPeriodState } from "../utils/period.utils";
 import type { AttentionItem } from "../components/DashboardWidgets/DashboardAttentionList";
 import type { StepperStep } from "../components/Stepper/Stepper";
 import type { IEnrollmentPeriod } from "../interfaces/enrollment-period.interface";
@@ -44,14 +44,6 @@ export interface QuickLinkConfig {
   title: string;
   description: string;
   onClick: () => void;
-}
-
-function daysUntil(dateIso: string): string {
-  const diffMs = new Date(dateIso).getTime() - Date.now();
-  const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-  if (days <= 0) return "Cierra hoy";
-  if (days === 1) return "Cierra mañana";
-  return `Cierra en ${days} días`;
 }
 
 async function loadStats(): Promise<DashboardStats> {
@@ -176,7 +168,7 @@ export function useDirectorDashboard() {
         id: `open-period-${period.id}`,
         tone: "info",
         title: `Período abierto: ${formatPeriodTitle(period)}`,
-        description: `${daysUntil(period.endsAt)} (${formatDate(period.endsAt)}).`,
+        description: `${formatDaysUntilClose(period.endsAt, true)} (${formatDate(period.endsAt)}).`,
         actionLabel: "Ver mesas",
         onAction: () => navigate(`${ROUTES.director.periods}?tab=offerings&periodo=${encodeURIComponent(period.id)}`),
       });

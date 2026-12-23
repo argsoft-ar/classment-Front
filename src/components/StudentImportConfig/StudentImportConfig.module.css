@@ -105,14 +105,6 @@
   line-height: 1.45;
 }
 
-.inputWrap {
-  position: relative;
-  flex: 1;
-  min-width: 11rem;
-  display: flex;
-  align-items: center;
-}
-
 .input {
   width: 100%;
   min-height: 2.75rem;
@@ -134,54 +126,9 @@
   box-shadow: var(--focus-ring);
 }
 
-.passwordInput {
-  padding-right: var(--space-8);
-}
-
-.inputError {
-  border-color: var(--color-danger);
-}
-
-.passwordRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.eyeBtn {
-  position: absolute;
-  right: var(--space-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.85rem;
-  height: 1.85rem;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-}
-
-.eyeBtn:hover {
-  background-color: var(--color-bg);
-  color: var(--color-text-primary);
-}
-
-.eyeBtn:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
 .hint {
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
-}
-
-.errorText {
-  font-size: var(--font-size-xs);
-  color: var(--color-danger);
 }
 
 .credentialBox {

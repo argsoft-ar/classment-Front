@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useAuth } from "./useAuth";
 import { useAsyncData } from "./useAsyncData";
 import { useNotify } from "./useNotify";
 import { useConfirm } from "./useConfirm";
+import { useUnsavedChangesWarning } from "./useUnsavedChangesWarning";
 import { offeringsService } from "../services/offerings.service";
-import { institutionService } from "../services/institution.service";
 import { getErrorMessage, getGradeErrors } from "../utils/error.utils";
 import { formatDateTime } from "../utils/date.utils";
 import {
@@ -31,7 +31,6 @@ import type { TagItem } from "../components/TagList/TagList";
 interface LoadedActa {
   offering: IOffering;
   enrollments: IOfferingEnrollment[];
-  config: IInstitutionConfig;
 }
 
 interface DraftGrade {
@@ -224,7 +223,7 @@ function buildRulesBanner(canRectify: boolean): string {
 }
 
 export function useOfferingGrades(offeringId: string) {
-  const { user } = useAuth();
+  const { user, institution, isSessionLoading } = useAuth();
   const notify = useNotify();
   const confirm = useConfirm();
 
@@ -234,12 +233,11 @@ export function useOfferingGrades(offeringId: string) {
     user?.role === RoleLevel.DOCENTE ? ROUTES.teacher.offerings : ROUTES.director.periods;
 
   const loader = useCallback(async (): Promise<LoadedActa> => {
-    const [offering, enrollments, config] = await Promise.all([
+    const [offering, enrollments] = await Promise.all([
       offeringsService.getById(offeringId),
       offeringsService.getEnrollments(offeringId),
-      institutionService.getConfig(),
     ]);
-    return { offering, enrollments, config };
+    return { offering, enrollments };
   }, [offeringId]);
 
   const { data, isLoading, error, reload, setData } = useAsyncData(loader);
@@ -252,7 +250,7 @@ export function useOfferingGrades(offeringId: string) {
 
   const offering = data?.offering;
   const enrollments = data?.enrollments ?? [];
-  const config = data?.config;
+  const config = institution ?? undefined;
 
   const modifiedEnrollments = enrollments.filter((e) => {
     if (e.status === "CERRADA" && !canRectify) return false;
@@ -260,15 +258,7 @@ export function useOfferingGrades(offeringId: string) {
   });
   const changedCount = modifiedEnrollments.length;
 
-  useEffect(() => {
-    if (changedCount === 0) return;
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [changedCount]);
+  useUnsavedChangesWarning(changedCount > 0);
 
   const findSaved = (enrollmentId: string): DraftGrade => {
     const found = enrollments.find((e) => e.id === enrollmentId);
@@ -438,7 +428,6 @@ export function useOfferingGrades(offeringId: string) {
     });
   };
 
-  // Summary metrics (from persisted enrollments)
   const activeCount = enrollments.filter((e) => e.status === "ACTIVA").length;
   const closedCount = enrollments.filter((e) => e.status === "CERRADA").length;
   const approvedCount = enrollments.filter((e) => e.result === "APROBADA").length;
@@ -550,7 +539,7 @@ export function useOfferingGrades(offeringId: string) {
     resultOptions: buildResultOptions(offering, config),
     hasAnyEnrollments: enrollments.length > 0,
     changedCount,
-    isLoading: isLoading && !data,
+    isLoading: (isLoading && !data) || (isSessionLoading && !config),
     isSaving,
     error,
     onResultChange,

@@ -1,8 +1,9 @@
-import { useId, useState } from "react";
-import { Check, Copy, Eye, EyeOff, KeyRound } from "lucide-react";
+import { useId } from "react";
+import { Check, Copy } from "lucide-react";
 import { Select, type SelectOption } from "../Select/Select";
 import { Button } from "../Button/Button";
-import { generateTemporaryPassword } from "../../utils/password.utils";
+import { PasswordGeneratorField } from "../PasswordGeneratorField/PasswordGeneratorField";
+import { useClipboardCopy } from "../../hooks/useClipboardCopy";
 import styles from "./StudentImportConfig.module.css";
 
 export type ImportPasswordMode = "INVITED" | "COMMON";
@@ -60,27 +61,6 @@ export function StudentImportConfig({
   onCopied,
 }: StudentImportConfigProps) {
   const cohortId = useId();
-  const passId = useId();
-  const [showPassword, setShowPassword] = useState(true);
-  const [copied, setCopied] = useState(false);
-
-  const handleGenerate = () => {
-    onInitialPasswordChange(generateTemporaryPassword(12));
-    setShowPassword(true);
-    setCopied(false);
-  };
-
-  const handleCopy = async () => {
-    if (!initialPassword) return;
-    try {
-      await navigator.clipboard.writeText(initialPassword);
-      setCopied(true);
-      onCopied?.();
-      window.setTimeout(() => setCopied(false), 2500);
-    } catch {
-      // Clipboard API may be unavailable; input remains visible for manual copy.
-    }
-  };
 
   return (
     <div className={styles.stack}>
@@ -144,55 +124,14 @@ export function StudentImportConfig({
       </div>
 
       {passwordMode === "COMMON" && (
-        <div className={styles.fieldGroup}>
-          <label className={styles.label} htmlFor={passId}>
-            Contraseña inicial común
-          </label>
-          <div className={styles.passwordRow}>
-            <div className={styles.inputWrap}>
-              <input
-                id={passId}
-                type={showPassword ? "text" : "password"}
-                className={`${styles.input} ${styles.passwordInput} ${passwordError ? styles.inputError : ""}`.trim()}
-                value={initialPassword}
-                onChange={(e) => {
-                  onInitialPasswordChange(e.target.value);
-                  setCopied(false);
-                }}
-                placeholder="Mínimo 8 caracteres"
-                autoComplete="new-password"
-                disabled={disabled}
-              />
-              <button
-                type="button"
-                className={styles.eyeBtn}
-                aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                onClick={() => setShowPassword((v) => !v)}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-            <Button
-              label="Generar"
-              size="sm"
-              variant="secondary"
-              icon={KeyRound}
-              disabled={disabled}
-              onClick={handleGenerate}
-            />
-            {initialPassword && (
-              <Button
-                label={copied ? "Copiada" : "Copiar"}
-                size="sm"
-                variant="secondary"
-                icon={copied ? Check : Copy}
-                disabled={disabled}
-                onClick={() => void handleCopy()}
-              />
-            )}
-          </div>
-          {passwordError && <span className={styles.errorText}>{passwordError}</span>}
-        </div>
+        <PasswordGeneratorField
+          label="Contraseña inicial común"
+          value={initialPassword}
+          onChange={onInitialPasswordChange}
+          error={passwordError}
+          disabled={disabled}
+          onCopied={onCopied}
+        />
       )}
     </div>
   );
@@ -205,18 +144,7 @@ export function ImportCredentialBox({
   password: string;
   onCopied?: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(password);
-      setCopied(true);
-      onCopied?.();
-      window.setTimeout(() => setCopied(false), 2500);
-    } catch {
-      // ignore
-    }
-  };
+  const { copied, copy } = useClipboardCopy({ onCopied });
 
   return (
     <div className={styles.credentialBox}>
@@ -229,7 +157,7 @@ export function ImportCredentialBox({
         size="sm"
         variant="secondary"
         icon={copied ? Check : Copy}
-        onClick={() => void handleCopy()}
+        onClick={() => void copy(password)}
       />
     </div>
   );

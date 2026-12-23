@@ -6,8 +6,7 @@ import { LoadingState } from "../../components/LoadingState/LoadingState";
 import { EmptyState } from "../../components/EmptyState/EmptyState";
 import { FilterBar } from "../../components/FilterBar/FilterBar";
 import { PageSection } from "../../components/PageSection/PageSection";
-import { ProgressBar } from "../../components/ProgressBar/ProgressBar";
-import { ProgressSummary } from "../../components/ProgressSummary/ProgressSummary";
+import { CareerProgressOverview } from "../../components/CareerProgressOverview/CareerProgressOverview";
 import { StatusLegend } from "../../components/StatusLegend/StatusLegend";
 import { SubjectStatusGrid } from "../../components/SubjectStatusGrid/SubjectStatusGrid";
 import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
@@ -49,7 +48,7 @@ export function StudentProgressPage() {
 
       {progress.isLoading ? (
         <LoadingState message="Cargando tu carrera..." />
-      ) : !progress.hasCareer ? (
+      ) : !progress.hasCareer || !progress.summary ? (
         <EmptyState
           title="Todavía no estás inscripto/a en ninguna carrera"
           description="Consultá con la Dirección del instituto para que te asignen tu plan de estudios."
@@ -75,19 +74,11 @@ export function StudentProgressPage() {
             </Callout>
           )}
 
-          <PageSection variant="surface" title="Resumen de tu avance">
-            <Stack gap="md">
-              <ProgressBar
-                value={progress.approvedSubjects}
-                max={progress.totalSubjects}
-                label={`${progress.completionPct}% de la carrera completada`}
-                sublabel={`${progress.approvedSubjects} de ${progress.totalSubjects} materias aprobadas`}
-                tone="success"
-                size="lg"
-              />
-              <ProgressSummary items={progress.summaryItems} ariaLabel="Resumen de tu carrera" />
-            </Stack>
-          </PageSection>
+          <CareerProgressOverview
+            title="Resumen de tu avance"
+            summary={progress.summary}
+            ariaLabel="Resumen de tu carrera"
+          />
 
           <PageSection
             title="Mi plan de estudios"
