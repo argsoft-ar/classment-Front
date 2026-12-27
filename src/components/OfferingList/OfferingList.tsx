@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Calendar, ChevronDown, ChevronUp, Printer, User } from "lucide-react";
+import { Award, Calendar, ChevronDown, ChevronUp, Printer, User } from "lucide-react";
 import { Button } from "../Button/Button";
 import { StatusBadge, type BadgeStatus } from "../StatusBadge/StatusBadge";
 import { RejectionReasonList } from "../RejectionReasonList/RejectionReasonList";
@@ -35,6 +35,7 @@ export interface OfferingListItem {
   reasons?: RejectionReason[];
   teacherName?: string;
   examDate?: string;
+  approvalLabel?: string;
   enrolled?: boolean;
   modality?: "REGULAR" | "LIBRE";
   modalityOptions?: OfferingModalityOption[];
@@ -143,8 +144,14 @@ export function OfferingList({ groups }: OfferingListProps) {
                         </span>
                       </div>
 
-                      {(item.teacherName || item.examDate) && (
+                      {(item.teacherName || item.examDate || item.approvalLabel) && (
                         <div className={styles.meta}>
+                          {item.approvalLabel && (
+                            <span className={styles.metaItem}>
+                              <Award className={styles.metaIcon} aria-hidden="true" />
+                              {item.approvalLabel}
+                            </span>
+                          )}
                           {item.teacherName && (
                             <span className={styles.metaItem}>
                               <User className={styles.metaIcon} aria-hidden="true" />

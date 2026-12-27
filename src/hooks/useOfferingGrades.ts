@@ -8,17 +8,24 @@ import { offeringsService } from "../services/offerings.service";
 import { getErrorMessage, getGradeErrors } from "../utils/error.utils";
 import { formatDateTime } from "../utils/date.utils";
 import {
+  attendanceInputToInt,
+  decimalToInput,
+  evaluateCourseworkPreview,
+  gradeInputToInt,
+} from "../utils/coursework.utils";
+import {
   formatPeriodTitle,
   MODALITY_LABELS,
   PERIOD_TYPE_LABELS,
   yearLabel,
 } from "../utils/labels.utils";
 import { ROUTES } from "../config/navigation.config";
-import { RoleLevel } from "../types/rbac.types";
+import { isAdminRole, RoleLevel } from "../types/rbac.types";
 import type { IOffering } from "../interfaces/offering.interface";
 import type {
   EnrollmentResult,
   GradeEntryDto,
+  GradeSaveAction,
   IOfferingEnrollment,
 } from "../interfaces/enrollment.interface";
 import type { IInstitutionConfig } from "../interfaces/institution.interface";
@@ -36,14 +43,20 @@ interface LoadedActa {
 interface DraftGrade {
   result: EnrollmentResult | "";
   grade: string;
+  firstTerm: string;
+  secondTerm: string;
+  attendance: string;
+  absent: boolean;
 }
 
 type ActaStatusFilter = "ALL" | "ACTIVA" | "CERRADA";
 
 function gradeToInput(grade: string | number | null): string {
-  if (grade === null || grade === undefined || grade === "") return "";
-  const num = Number(grade);
-  return Number.isFinite(num) ? String(Math.round(num)) : "";
+  return decimalToInput(grade);
+}
+
+function attendanceToInput(value: number | null | undefined): string {
+  return value === null || value === undefined ? "" : String(value);
 }
 
 function buildResultOptions(
@@ -59,45 +72,29 @@ function buildResultOptions(
     ];
   }
   const opts: SelectOption[] = [{ value: "REGULARIZADA", label: "Regularizada" }];
-  if (config?.allowsPromotion) {
-    opts.push({ value: "APROBADA", label: "Aprobada (Promoción)" });
+  if (config?.allowsPromotion && offering.subject.isPromotable !== false) {
+    opts.push({ value: "APROBADA", label: "Promocionada" });
   }
   opts.push(
-    { value: "DESAPROBADA", label: "Desaprobada" },
+    { value: "DESAPROBADA", label: "Recursa" },
     { value: "AUSENTE", label: "Ausente" },
   );
   return opts;
 }
 
-function suggestResultForGrade(
+function suggestFinalResult(
   rawGrade: string,
-  offering: IOffering | undefined,
   config: IInstitutionConfig | undefined,
 ): EnrollmentResult | null {
-  if (!offering || !config) return null;
-  const trimmed = rawGrade.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const parsed = Number(trimmed);
-  if (parsed < 1 || parsed > 10) return null;
-
-  if (offering.period.type === "FINAL") {
-    return parsed >= config.passingGrade ? "APROBADA" : "DESAPROBADA";
-  }
-
-  if (
-    config.allowsPromotion &&
-    config.promotionGrade !== null &&
-    parsed >= config.promotionGrade
-  ) {
-    return "APROBADA";
-  }
-  return parsed >= config.passingGrade ? "REGULARIZADA" : "DESAPROBADA";
+  if (!config) return null;
+  const parsed = gradeInputToInt(rawGrade);
+  if (parsed === null) return null;
+  return parsed >= config.passingGrade ? "APROBADA" : "DESAPROBADA";
 }
 
-function validateDraft(
+function validateFinalDraft(
   draftResult: EnrollmentResult | "",
   rawGrade: string,
-  offering: IOffering,
   config: IInstitutionConfig,
 ): { error: string | null; parsedGrade: number | null } {
   const trimmed = rawGrade.trim();
@@ -119,52 +116,21 @@ function validateDraft(
     return { error: null, parsedGrade: null };
   }
 
-  if (offering.period.type === "FINAL") {
-    if (draftResult === "APROBADA") {
-      if (parsedGrade === null || parsedGrade < config.passingGrade) {
-        return {
-          error: `Para aprobar el final la nota debe estar entre ${config.passingGrade} y 10.`,
-          parsedGrade: null,
-        };
-      }
-    } else if (draftResult === "DESAPROBADA") {
-      if (parsedGrade === null || parsedGrade >= config.passingGrade) {
-        return {
-          error: `Para desaprobar el final la nota debe estar entre 1 y ${config.passingGrade - 1}.`,
-          parsedGrade: null,
-        };
-      }
-    }
-    return { error: null, parsedGrade };
-  }
-
-  // CURSADA
   if (draftResult === "APROBADA") {
-    if (!config.allowsPromotion || config.promotionGrade === null) {
-      return { error: "La promoción directa no está habilitada.", parsedGrade: null };
-    }
-    if (parsedGrade === null || parsedGrade < config.promotionGrade) {
+    if (parsedGrade === null || parsedGrade < config.passingGrade) {
       return {
-        error: `Para promocionar se requiere nota entre ${config.promotionGrade} y 10.`,
-        parsedGrade: null,
-      };
-    }
-  } else if (draftResult === "REGULARIZADA") {
-    if (parsedGrade !== null && parsedGrade < config.passingGrade) {
-      return {
-        error: `La nota de regularización debe ser al menos ${config.passingGrade}.`,
+        error: `Para aprobar el final la nota debe estar entre ${config.passingGrade} y 10.`,
         parsedGrade: null,
       };
     }
   } else if (draftResult === "DESAPROBADA") {
-    if (parsedGrade !== null && parsedGrade >= config.passingGrade) {
+    if (parsedGrade === null || parsedGrade >= config.passingGrade) {
       return {
-        error: `La nota de desaprobación debe ser menor a ${config.passingGrade}.`,
+        error: `Para desaprobar el final la nota debe estar entre 1 y ${config.passingGrade - 1}.`,
         parsedGrade: null,
       };
     }
   }
-
   return { error: null, parsedGrade };
 }
 
@@ -174,6 +140,9 @@ function buildSubtitle(offering: IOffering): string {
     yearLabel(offering.subject.yearLevel),
     formatPeriodTitle(offering.period),
   ];
+  if (offering.period.type === "CURSADA") {
+    parts.push(offering.subject.isPromotable ? "Promocionable" : "Final obligatorio");
+  }
   if (offering.teacher) {
     parts.push(`Docente: ${offering.teacher.lastName}, ${offering.teacher.firstName}`);
   }
@@ -195,31 +164,74 @@ function buildRuleTags(offering: IOffering, config: IInstitutionConfig): TagItem
     ];
   }
 
-  if (config.allowsPromotion && config.promotionGrade !== null) {
+  const minAttendance = config.minAttendancePercent ?? 80;
+  const isPromotable = Boolean(
+    offering.subject.isPromotable && config.allowsPromotion && config.promotionGrade !== null,
+  );
+  const recursaLabel = failMax <= 1 ? "1 · Recursa" : `1–${failMax} · Recursa`;
+
+  if (isPromotable && config.promotionGrade !== null) {
     const regMax = config.promotionGrade - 1;
     const regRange =
       config.passingGrade === regMax
         ? `${config.passingGrade}`
         : `${config.passingGrade}–${regMax}`;
     return [
-      { label: failLabel, tone: "danger" },
+      { label: "Promocionable", tone: "info" },
+      { label: `Asistencia mín. ${minAttendance}%`, tone: "info" },
+      { label: recursaLabel, tone: "danger" },
       { label: `${regRange} · Regularizada`, tone: "warning" },
-      { label: `${config.promotionGrade}–10 · Promoción`, tone: "success" },
+      { label: `${config.promotionGrade}–10 · Promocionada`, tone: "success" },
       { label: "Ausente · Sin nota", tone: "neutral" },
     ];
   }
 
   return [
-    { label: failLabel, tone: "danger" },
+    { label: "Final obligatorio", tone: "neutral" },
+    { label: `Asistencia mín. ${minAttendance}%`, tone: "info" },
+    { label: recursaLabel, tone: "danger" },
     { label: `${config.passingGrade}–10 · Regularizada`, tone: "warning" },
     { label: "Ausente · Sin nota", tone: "neutral" },
   ];
 }
 
-function buildRulesBanner(canRectify: boolean): string {
+function buildRulesBanner(
+  offering: IOffering,
+  config: IInstitutionConfig,
+  canEditGrades: boolean,
+  canRectify: boolean,
+): string {
+  if (!canEditGrades) {
+    return "Modo lectura: como Preceptor/a podés consultar el estado del acta e imprimir la planilla, pero no cargar ni cerrar calificaciones.";
+  }
+
+  if (offering.period.type === "CURSADA") {
+    const minAttendance = config.minAttendancePercent ?? 80;
+    const promoText =
+      offering.subject.isPromotable && config.allowsPromotion && config.promotionGrade !== null
+        ? `Esta materia es promocionable (mín. ${config.promotionGrade} en ambos cuatrimestres y ${minAttendance}% de asistencia).`
+        : `Esta materia requiere examen final obligatorio (mín. ${config.passingGrade} en ambos cuatrimestres y ${minAttendance}% de asistencia para regularizar).`;
+    const saveText = canRectify
+      ? "Podés guardar avances parciales sin cerrar el acta o cerrarla cuando estén completas. Modo Dirección: podés rectificar filas cerradas."
+      : "Usá «Guardar parciales» para avanzar sin cerrar, y «Cerrar acta» cuando todos los datos estén completos.";
+    return `${promoText} ${saveText}`;
+  }
+
   return canRectify
     ? "Escribí la nota (1–10) y el sistema sugiere automáticamente la condición. Modo Dirección: podés cargar o rectificar notas cerradas."
     : "Escribí la nota (1–10) y el sistema sugiere automáticamente la condición. Al guardar, las actas cerradas solo pueden ser rectificadas por Dirección.";
+}
+
+function isSameDraft(a: DraftGrade, b: DraftGrade, isCursada: boolean): boolean {
+  if (isCursada) {
+    return (
+      a.firstTerm === b.firstTerm &&
+      a.secondTerm === b.secondTerm &&
+      a.attendance === b.attendance &&
+      a.absent === b.absent
+    );
+  }
+  return a.result === b.result && a.grade === b.grade;
 }
 
 export function useOfferingGrades(offeringId: string) {
@@ -227,8 +239,8 @@ export function useOfferingGrades(offeringId: string) {
   const notify = useNotify();
   const confirm = useConfirm();
 
-  const canRectify =
-    user?.role === RoleLevel.DIRECTIVO || user?.role === RoleLevel.SUPER_ADMIN;
+  const canEditGrades = user?.role !== RoleLevel.PRECEPTOR;
+  const canRectify = isAdminRole(user?.role);
   const backPath =
     user?.role === RoleLevel.DOCENTE ? ROUTES.teacher.offerings : ROUTES.director.periods;
 
@@ -246,17 +258,24 @@ export function useOfferingGrades(offeringId: string) {
   const [statusFilter, setStatusFilter] = useState<ActaStatusFilter>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
 
   const offering = data?.offering;
   const enrollments = data?.enrollments ?? [];
   const config = institution ?? undefined;
+  const periodType = offering?.period.type ?? "FINAL";
+  const isCursada = periodType === "CURSADA";
 
-  const modifiedEnrollments = enrollments.filter((e) => {
-    if (e.status === "CERRADA" && !canRectify) return false;
-    return e.id in drafts;
-  });
+  const modifiedEnrollments = canEditGrades
+    ? enrollments.filter((e) => {
+        if (e.status === "CERRADA" && !canRectify) return false;
+        return e.id in drafts;
+      })
+    : [];
+  const draftableEnrollments = modifiedEnrollments.filter((e) => e.status === "ACTIVA");
   const changedCount = modifiedEnrollments.length;
+  const draftableCount = draftableEnrollments.length;
 
   useUnsavedChangesWarning(changedCount > 0);
 
@@ -265,6 +284,10 @@ export function useOfferingGrades(offeringId: string) {
     return {
       result: found?.result ?? "",
       grade: gradeToInput(found?.grade ?? null),
+      firstTerm: gradeToInput(found?.firstTermGrade ?? null),
+      secondTerm: gradeToInput(found?.secondTermGrade ?? null),
+      attendance: attendanceToInput(found?.attendancePercent),
+      absent: found?.result === "AUSENTE",
     };
   };
 
@@ -277,28 +300,38 @@ export function useOfferingGrades(offeringId: string) {
     });
   };
 
-  const onResultChange = (enrollmentId: string, nextResult: EnrollmentResult | "") => {
+  const updateDraft = (
+    enrollmentId: string,
+    updater: (current: DraftGrade, saved: DraftGrade) => DraftGrade,
+  ) => {
+    if (!canEditGrades) return;
     const saved = findSaved(enrollmentId);
     setDrafts((prev) => {
       const current = prev[enrollmentId] ?? saved;
-      const nextGrade = nextResult === "AUSENTE" || nextResult === "" ? "" : current.grade;
+      const updated = updater(current, saved);
       const next = { ...prev };
-      if (nextResult === saved.result && nextGrade === saved.grade) {
+      if (isSameDraft(updated, saved, isCursada)) {
         delete next[enrollmentId];
       } else {
-        next[enrollmentId] = { result: nextResult, grade: nextGrade };
+        next[enrollmentId] = updated;
       }
       return next;
     });
     clearErrorFor(enrollmentId);
   };
 
-  const onGradeChange = (enrollmentId: string, nextGrade: string) => {
-    const saved = findSaved(enrollmentId);
-    const suggested = suggestResultForGrade(nextGrade, offering, config);
+  const onResultChange = (enrollmentId: string, nextResult: EnrollmentResult | "") => {
+    updateDraft(enrollmentId, (current) => ({
+      ...current,
+      result: nextResult,
+      grade: nextResult === "AUSENTE" || nextResult === "" ? "" : current.grade,
+      absent: nextResult === "AUSENTE",
+    }));
+  };
 
-    setDrafts((prev) => {
-      const current = prev[enrollmentId] ?? saved;
+  const onGradeChange = (enrollmentId: string, nextGrade: string) => {
+    const suggested = suggestFinalResult(nextGrade, config);
+    updateDraft(enrollmentId, (current, saved) => {
       let nextResult: EnrollmentResult | "";
       if (suggested !== null) {
         nextResult = suggested;
@@ -307,39 +340,62 @@ export function useOfferingGrades(offeringId: string) {
       } else {
         nextResult = current.result === "AUSENTE" ? "" : current.result;
       }
-
-      const next = { ...prev };
-      if (nextResult === saved.result && nextGrade === saved.grade) {
-        delete next[enrollmentId];
-      } else {
-        next[enrollmentId] = { result: nextResult, grade: nextGrade };
-      }
-      return next;
+      return {
+        ...current,
+        result: nextResult,
+        grade: nextGrade,
+        absent: false,
+      };
     });
-    clearErrorFor(enrollmentId);
+  };
+
+  const onFirstTermChange = (enrollmentId: string, value: string) => {
+    updateDraft(enrollmentId, (current) => ({
+      ...current,
+      firstTerm: value,
+      absent: false,
+    }));
+  };
+
+  const onSecondTermChange = (enrollmentId: string, value: string) => {
+    updateDraft(enrollmentId, (current) => ({
+      ...current,
+      secondTerm: value,
+      absent: false,
+    }));
+  };
+
+  const onAttendanceChange = (enrollmentId: string, value: string) => {
+    updateDraft(enrollmentId, (current) => ({
+      ...current,
+      attendance: value,
+      absent: false,
+    }));
   };
 
   const onMarkAbsent = (enrollmentId: string) => {
-    const saved = findSaved(enrollmentId);
-    setDrafts((prev) => {
-      const current = prev[enrollmentId] ?? saved;
-      const isAlreadyAbsent = current.result === "AUSENTE";
-      const next = { ...prev };
-
-      if (isAlreadyAbsent) {
-        if (saved.result === "AUSENTE") {
-          next[enrollmentId] = { result: "", grade: "" };
-        } else {
-          delete next[enrollmentId];
+    if (isCursada) {
+      updateDraft(enrollmentId, (current) => {
+        if (current.absent) {
+          return { ...current, absent: false };
         }
-      } else if (saved.result === "AUSENTE" && saved.grade === "") {
-        delete next[enrollmentId];
-      } else {
-        next[enrollmentId] = { result: "AUSENTE", grade: "" };
+        return {
+          ...current,
+          firstTerm: "",
+          secondTerm: "",
+          attendance: "",
+          absent: true,
+        };
+      });
+      return;
+    }
+
+    updateDraft(enrollmentId, (current) => {
+      if (current.result === "AUSENTE") {
+        return { ...current, result: "", grade: "", absent: false };
       }
-      return next;
+      return { ...current, result: "AUSENTE", grade: "", absent: true };
     });
-    clearErrorFor(enrollmentId);
   };
 
   const discard = () => {
@@ -347,10 +403,22 @@ export function useOfferingGrades(offeringId: string) {
     setRowErrors({});
   };
 
-  const submitEntries = async (entries: GradeEntryDto[]) => {
-    setIsSaving(true);
+  const submitEntries = async (
+    entries: GradeEntryDto[],
+    action: GradeSaveAction,
+    savedIds: string[],
+  ) => {
+    const isDraft = action === "SAVE_DRAFT";
+    if (isDraft) {
+      setIsSavingDraft(true);
+    } else {
+      setIsSaving(true);
+    }
     try {
-      const updatedEnrollments = await offeringsService.recordGrades(offeringId, { entries });
+      const updatedEnrollments = await offeringsService.recordGrades(offeringId, {
+        action,
+        entries,
+      });
       if (data) {
         setData({
           ...data,
@@ -362,12 +430,25 @@ export function useOfferingGrades(offeringId: string) {
           },
         });
       }
-      setDrafts({});
-      setRowErrors({});
+      setDrafts((prev) => {
+        if (savedIds.length === Object.keys(prev).length) return {};
+        const next = { ...prev };
+        for (const id of savedIds) delete next[id];
+        return next;
+      });
+      setRowErrors((prev) => {
+        const next = { ...prev };
+        for (const id of savedIds) delete next[id];
+        return next;
+      });
       notify(
-        `Acta actualizada: ${entries.length} ${
-          entries.length === 1 ? "calificación guardada" : "calificaciones guardadas"
-        }.`,
+        isDraft
+          ? `Avances guardados: ${entries.length} ${
+              entries.length === 1 ? "alumno actualizado" : "alumnos actualizados"
+            } (el acta continúa abierta).`
+          : `Acta actualizada: ${entries.length} ${
+              entries.length === 1 ? "calificación cerrada" : "calificaciones cerradas"
+            }.`,
         "success",
       );
     } catch (err) {
@@ -376,8 +457,69 @@ export function useOfferingGrades(offeringId: string) {
       notify(getErrorMessage(err, "No se pudieron guardar las calificaciones."), "error", 6000);
       if (Object.keys(perRow).length === 0) reload();
     } finally {
-      setIsSaving(false);
+      if (isDraft) {
+        setIsSavingDraft(false);
+      } else {
+        setIsSaving(false);
+      }
     }
+  };
+
+  const requestSaveDraft = () => {
+    if (!offering || !config || !isCursada || draftableEnrollments.length === 0) return;
+
+    const nextErrors: Record<string, string> = {};
+    const entries: GradeEntryDto[] = [];
+
+    for (const enrollment of draftableEnrollments) {
+      const saved = findSaved(enrollment.id);
+      const draft = drafts[enrollment.id] ?? saved;
+
+      if (draft.absent) {
+        entries.push({
+          enrollmentId: enrollment.id,
+          absent: true,
+          firstTermGrade: null,
+          secondTermGrade: null,
+          attendancePercent: null,
+        });
+        continue;
+      }
+
+      const preview = evaluateCourseworkPreview({
+        firstTerm: draft.firstTerm,
+        secondTerm: draft.secondTerm,
+        attendance: draft.attendance,
+        absent: false,
+        isPromotable: Boolean(offering.subject.isPromotable),
+        config,
+      });
+
+      if (preview.error) {
+        nextErrors[enrollment.id] = preview.error;
+        continue;
+      }
+
+      entries.push({
+        enrollmentId: enrollment.id,
+        firstTermGrade: gradeInputToInt(draft.firstTerm),
+        secondTermGrade: gradeInputToInt(draft.secondTerm),
+        attendancePercent: attendanceInputToInt(draft.attendance),
+        absent: false,
+      });
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setRowErrors(nextErrors);
+      notify("Revisá los valores marcados antes de guardar los parciales.", "error");
+      return;
+    }
+
+    void submitEntries(
+      entries,
+      "SAVE_DRAFT",
+      entries.map((entry) => entry.enrollmentId),
+    );
   };
 
   const requestSave = () => {
@@ -386,34 +528,92 @@ export function useOfferingGrades(offeringId: string) {
     const nextErrors: Record<string, string> = {};
     const entries: GradeEntryDto[] = [];
 
-    for (const enrollment of modifiedEnrollments) {
-      const saved = findSaved(enrollment.id);
-      const draft = drafts[enrollment.id] ?? saved;
-      const check = validateDraft(draft.result, draft.grade, offering, config);
-      if (check.error || draft.result === "") {
-        nextErrors[enrollment.id] = check.error ?? "Seleccioná un resultado válido.";
-      } else {
+    if (isCursada) {
+      for (const enrollment of modifiedEnrollments) {
+        const saved = findSaved(enrollment.id);
+        const draft = drafts[enrollment.id] ?? saved;
+
+        if (draft.absent) {
+          entries.push({
+            enrollmentId: enrollment.id,
+            absent: true,
+            firstTermGrade: null,
+            secondTermGrade: null,
+            attendancePercent: null,
+          });
+          continue;
+        }
+
+        const preview = evaluateCourseworkPreview({
+          firstTerm: draft.firstTerm,
+          secondTerm: draft.secondTerm,
+          attendance: draft.attendance,
+          absent: false,
+          isPromotable: Boolean(offering.subject.isPromotable),
+          config,
+        });
+
+        if (preview.error) {
+          nextErrors[enrollment.id] = preview.error;
+          continue;
+        }
+
+        const t1 = gradeInputToInt(draft.firstTerm);
+        const t2 = gradeInputToInt(draft.secondTerm);
+        const att = attendanceInputToInt(draft.attendance);
+
+        if (t1 === null || t2 === null || att === null) {
+          nextErrors[enrollment.id] =
+            "Completá 1° cuatrimestre, 2° cuatrimestre y asistencia %, o marcá Ausente.";
+          continue;
+        }
+
         entries.push({
           enrollmentId: enrollment.id,
-          result: draft.result,
-          grade: check.parsedGrade,
+          firstTermGrade: t1,
+          secondTermGrade: t2,
+          attendancePercent: att,
+          absent: false,
         });
+      }
+    } else {
+      for (const enrollment of modifiedEnrollments) {
+        const saved = findSaved(enrollment.id);
+        const draft = drafts[enrollment.id] ?? saved;
+        const check = validateFinalDraft(draft.result, draft.grade, config);
+        if (check.error || draft.result === "") {
+          nextErrors[enrollment.id] = check.error ?? "Seleccioná un resultado válido.";
+        } else {
+          entries.push({
+            enrollmentId: enrollment.id,
+            result: draft.result,
+            grade: check.parsedGrade,
+          });
+        }
       }
     }
 
     if (Object.keys(nextErrors).length > 0) {
       setRowErrors(nextErrors);
-      notify("Revisá las calificaciones marcadas antes de guardar.", "error");
+      notify(
+        isCursada
+          ? "Completá las notas y asistencia marcadas (o marcá Ausente) antes de cerrar el acta."
+          : "Revisá las calificaciones marcadas antes de guardar.",
+        "error",
+      );
       return;
     }
 
     const hasRectification = modifiedEnrollments.some((e) => e.status === "CERRADA");
+    const savedIds = entries.map((e) => e.enrollmentId);
     confirm.request({
       title: hasRectification
         ? "Confirmar calificaciones y rectificaciones"
-        : "Confirmar cierre de calificaciones",
+        : isCursada
+          ? "Confirmar cierre de acta de cursada"
+          : "Confirmar cierre de calificaciones",
       message: hasRectification
-        ? `Vas a guardar ${entries.length} ${
+        ? `Vas a cerrar/rectificar ${entries.length} ${
             entries.length === 1 ? "calificación" : "calificaciones"
           } (incluyendo rectificaciones sobre filas cerradas). Se actualizará el historial académico correspondiente.`
         : `Vas a cerrar la calificación de ${entries.length} ${
@@ -421,10 +621,10 @@ export function useOfferingGrades(offeringId: string) {
           } y actualizar su historial académico. ${
             canRectify
               ? ""
-              : "Una vez guardadas, solo Dirección podrá rectificar estas notas."
+              : "Una vez cerrada el acta, solo Dirección podrá rectificar estas notas."
           }`,
-      confirmLabel: "Guardar calificaciones",
-      onConfirm: () => submitEntries(entries),
+      confirmLabel: isCursada ? "Cerrar acta" : "Guardar calificaciones",
+      onConfirm: () => submitEntries(entries, "CLOSE", savedIds),
     });
   };
 
@@ -436,15 +636,20 @@ export function useOfferingGrades(offeringId: string) {
     (e) => e.result === "DESAPROBADA" || e.result === "AUSENTE",
   ).length;
 
-  const summaryItems: ProgressItem[] = [
-    { label: "Total inscriptos", value: enrollments.length },
-    { label: "Pendientes", value: activeCount, status: "ACTIVA" },
-    { label: "Aprobadas", value: approvedCount, status: "APROBADA" },
-    ...(offering?.period.type === "CURSADA"
-      ? [{ label: "Regularizadas", value: regularizedCount, status: "REGULARIZADA" as const }]
-      : []),
-    { label: "Desaprob. / Aus.", value: failedOrAbsentCount, status: "DESAPROBADA" },
-  ];
+  const summaryItems: ProgressItem[] = isCursada
+    ? [
+        { label: "Total inscriptos", value: enrollments.length },
+        { label: "Pendientes", value: activeCount, status: "ACTIVA" },
+        { label: "Promocionadas", value: approvedCount, status: "APROBADA" },
+        { label: "Regularizadas", value: regularizedCount, status: "REGULARIZADA" },
+        { label: "Recursa / Aus.", value: failedOrAbsentCount, status: "DESAPROBADA" },
+      ]
+    : [
+        { label: "Total inscriptos", value: enrollments.length },
+        { label: "Pendientes", value: activeCount, status: "ACTIVA" },
+        { label: "Aprobadas", value: approvedCount, status: "APROBADA" },
+        { label: "Desaprob. / Aus.", value: failedOrAbsentCount, status: "DESAPROBADA" },
+      ];
 
   const filterGroups: FilterBarGroup[] =
     enrollments.length > 0
@@ -473,18 +678,40 @@ export function useOfferingGrades(offeringId: string) {
   });
 
   const rows: GradeSheetRow[] = visibleEnrollments.map((e) => {
-    const savedResult = e.result ?? "";
-    const savedGrade = gradeToInput(e.grade);
-    const isReadOnly = e.status === "CERRADA" && !canRectify;
+    const saved: DraftGrade = {
+      result: e.result ?? "",
+      grade: gradeToInput(e.grade),
+      firstTerm: gradeToInput(e.firstTermGrade),
+      secondTerm: gradeToInput(e.secondTermGrade),
+      attendance: attendanceToInput(e.attendancePercent),
+      absent: e.result === "AUSENTE",
+    };
+    const isReadOnly = !canEditGrades || (e.status === "CERRADA" && !canRectify);
     const draft = isReadOnly ? undefined : drafts[e.id];
-    const draftResult = draft ? draft.result : savedResult;
-    const draftGrade = draft ? draft.grade : savedGrade;
+    const current = draft ?? saved;
     const isModified = !isReadOnly && e.id in drafts;
 
     let liveError: string | undefined;
-    if (isModified && offering && config && (draftResult !== "" || draftGrade.trim() !== "")) {
-      const check = validateDraft(draftResult, draftGrade, offering, config);
-      if (check.error && !(draftResult === "" && draftGrade.trim() === "")) {
+    let previewAverage: number | null = null;
+    let previewResult: EnrollmentResult | null = null;
+
+    if (isCursada && offering && config) {
+      const preview = evaluateCourseworkPreview({
+        firstTerm: current.firstTerm,
+        secondTerm: current.secondTerm,
+        attendance: current.attendance,
+        absent: current.absent,
+        isPromotable: Boolean(offering.subject.isPromotable),
+        config,
+      });
+      previewAverage = preview.average;
+      previewResult = preview.result;
+      if (isModified && preview.error) {
+        liveError = preview.error;
+      }
+    } else if (!isCursada && isModified && config && (current.result !== "" || current.grade.trim() !== "")) {
+      const check = validateFinalDraft(current.result, current.grade, config);
+      if (check.error && !(current.result === "" && current.grade.trim() === "")) {
         liveError = check.error;
       }
     }
@@ -497,8 +724,17 @@ export function useOfferingGrades(offeringId: string) {
       enrollmentStatus: e.status,
       savedResult: e.result,
       savedGrade: e.grade,
-      draftResult,
-      draftGrade,
+      savedFirstTermGrade: e.firstTermGrade,
+      savedSecondTermGrade: e.secondTermGrade,
+      savedAttendancePercent: e.attendancePercent,
+      draftResult: current.result,
+      draftGrade: current.grade,
+      draftFirstTermGrade: current.firstTerm,
+      draftSecondTermGrade: current.secondTerm,
+      draftAttendancePercent: current.attendance,
+      draftAbsent: current.absent,
+      previewAverage,
+      previewResult,
       isReadOnly,
       isModified,
       error: rowErrors[e.id] ?? liveError,
@@ -520,10 +756,15 @@ export function useOfferingGrades(offeringId: string) {
   return {
     breadcrumbs,
     backPath,
+    periodType,
+    canEditGrades,
     title: offering ? `Acta — ${offering.subject.name}` : "Acta de calificaciones",
     subtitle: offering ? buildSubtitle(offering) : undefined,
     ruleTags: offering && config ? buildRuleTags(offering, config) : [],
-    rulesBanner: offering && config ? buildRulesBanner(canRectify) : null,
+    rulesBanner:
+      offering && config
+        ? buildRulesBanner(offering, config, canEditGrades, canRectify)
+        : null,
     hasOffering: Boolean(offering),
     offering,
     persistedEnrollments: enrollments,
@@ -539,12 +780,18 @@ export function useOfferingGrades(offeringId: string) {
     resultOptions: buildResultOptions(offering, config),
     hasAnyEnrollments: enrollments.length > 0,
     changedCount,
+    draftableCount,
     isLoading: (isLoading && !data) || (isSessionLoading && !config),
     isSaving,
+    isSavingDraft,
     error,
     onResultChange,
     onGradeChange,
+    onFirstTermChange,
+    onSecondTermChange,
+    onAttendanceChange,
     onMarkAbsent,
+    requestSaveDraft,
     requestSave,
     discard,
     confirmModal: confirm.modalProps,

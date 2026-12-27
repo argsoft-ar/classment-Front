@@ -1,5 +1,12 @@
 import type { CorrelativeScope, RequiredStatus } from "./correlative.interface";
 
+export interface ISubjectDefaultTeacher {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
 /** Plain subject row (GET /subjects?careerId=). */
 export interface ISubject {
   id: string;
@@ -7,6 +14,9 @@ export interface ISubject {
   name: string;
   yearLevel: number;
   regime: "ANNUAL";
+  isPromotable: boolean;
+  defaultTeacherId: string | null;
+  defaultTeacher?: ISubjectDefaultTeacher | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -25,6 +35,9 @@ export interface ISubjectSummary {
   name: string;
   yearLevel: number;
   regime: "ANNUAL";
+  isPromotable: boolean;
+  defaultTeacherId: string | null;
+  defaultTeacher?: ISubjectDefaultTeacher | null;
   isActive: boolean;
   correlatives: ICorrelativeSummary[];
 }
@@ -45,6 +58,14 @@ export interface CreateSubjectDto {
   careerId: string;
   name: string;
   yearLevel: number;
+  isPromotable?: boolean;
+  defaultTeacherId?: string | null;
 }
 
-export type UpdateSubjectDto = Partial<{ name: string; yearLevel: number; isActive: boolean }>;
+export type UpdateSubjectDto = Partial<{
+  name: string;
+  yearLevel: number;
+  isPromotable: boolean;
+  defaultTeacherId: string | null;
+  isActive: boolean;
+}>;

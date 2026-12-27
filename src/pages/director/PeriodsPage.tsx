@@ -14,12 +14,15 @@ import { Select } from "../../components/Select/Select";
 import { StatusBadge } from "../../components/StatusBadge/StatusBadge";
 import { PageSection } from "../../components/PageSection/PageSection";
 import { PeriodCards } from "../../components/PeriodCards/PeriodCards";
+import { InlineDateInput } from "../../components/InlineDateInput/InlineDateInput";
+import { StickyActionBar } from "../../components/StickyActionBar/StickyActionBar";
 import { FormModal } from "../../components/FormModal/FormModal";
 import { ConfirmModal } from "../../components/ConfirmModal/ConfirmModal";
+import { useAuth } from "../../hooks/useAuth";
 import { usePeriodsPage } from "../../hooks/usePeriodsPage";
 import { periodOptionLabel } from "../../hooks/useOfferingsManagement";
 import { ROUTES } from "../../config/navigation.config";
-import { formatDateTime } from "../../utils/date.utils";
+import { RoleLevel } from "../../types/rbac.types";
 import {
   formatOfferingEnrollmentCount,
   formatPeriodTitle,
@@ -29,6 +32,8 @@ import type { IOffering } from "../../interfaces/offering.interface";
 
 export function PeriodsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isPreceptor = user?.role === RoleLevel.PRECEPTOR;
   const page = usePeriodsPage();
   const { periods, offerings } = page;
 
@@ -36,18 +41,30 @@ export function PeriodsPage() {
     {
       key: "subject",
       header: "Materia",
-      render: (o) => (
-        <CellStack primary={o.subject.name} secondary={yearLabel(o.subject.yearLevel)} />
-      ),
+      render: (o) => {
+        const careerName = o.subject.studyPlan?.career.name;
+        const secondary = careerName
+          ? `${careerName} · ${yearLabel(o.subject.yearLevel)}`
+          : yearLabel(o.subject.yearLevel);
+        return <CellStack primary={o.subject.name} secondary={secondary} />;
+      },
     },
     {
       key: "period",
       header: "Período y fecha",
       render: (o) => (
-        <CellStack
-          primary={periodOptionLabel(o.period)}
-          secondary={o.examDate ? `Mesa: ${formatDateTime(o.examDate)}` : undefined}
-        />
+        <Stack gap="xs">
+          <CellStack primary={periodOptionLabel(o.period)} />
+          {o.period.type === "FINAL" && (
+            <InlineDateInput
+              value={offerings.getDraftExamDate(o)}
+              onChange={(val) => offerings.onExamDateChange(o, val)}
+              ariaLabel={`Fecha y hora de mesa para ${o.subject.name}`}
+              disabled={offerings.isSavingDates}
+              isDirty={offerings.isDateDirty(o.id)}
+            />
+          )}
+        </Stack>
       ),
     },
     {
@@ -78,11 +95,15 @@ export function PeriodsPage() {
       render: (o) => (
         <Stack direction="row" gap="xs" align="center" justify="end">
           <Button
-            label="Cargar notas"
+            label={isPreceptor ? "Ver acta" : "Cargar notas"}
             icon={ClipboardList}
             size="sm"
             variant="secondary"
-            ariaLabel={`Cargar notas y ver acta de ${o.subject.name}`}
+            ariaLabel={
+              isPreceptor
+                ? `Ver acta de ${o.subject.name}`
+                : `Cargar notas y ver acta de ${o.subject.name}`
+            }
             onClick={() => navigate(ROUTES.director.offeringGrades(o.id))}
           />
           <ActionMenu
@@ -173,6 +194,29 @@ export function PeriodsPage() {
           </PageSection>
         )}
       </Tabs>
+
+      <StickyActionBar
+        visible={page.activeTab === "offerings" && offerings.dirtyDateCount > 0}
+        message={`${offerings.dirtyDateCount} ${
+          offerings.dirtyDateCount === 1
+            ? "fecha de examen modificada"
+            : "fechas de examen modificadas"
+        } sin guardar`}
+        actions={[
+          {
+            label: "Descartar",
+            variant: "secondary",
+            onClick: offerings.discardExamDates,
+            disabled: offerings.isSavingDates,
+          },
+          {
+            label: `Guardar fechas (${offerings.dirtyDateCount})`,
+            onClick: () => void offerings.saveExamDates(),
+            isLoading: offerings.isSavingDates,
+            loadingLabel: "Guardando...",
+          },
+        ]}
+      />
 
       <FormModal {...periods.formModal} />
       <FormModal {...offerings.formModal} />

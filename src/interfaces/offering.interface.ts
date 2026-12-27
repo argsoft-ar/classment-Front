@@ -34,6 +34,7 @@ export interface IOffering {
     id: string;
     name: string;
     yearLevel: number;
+    isPromotable?: boolean;
     studyPlanId: string;
     studyPlan?: IOfferingSubjectStudyPlan;
   };
@@ -56,7 +57,7 @@ export interface IAvailableOffering {
     startsAt: string;
     endsAt: string;
   };
-  subject: { id: string; name: string; yearLevel: number };
+  subject: { id: string; name: string; yearLevel: number; isPromotable?: boolean };
   teacher: IOfferingTeacher | null;
   /** Modality suggested by the backend; `validation` refers to it. */
   modality: EnrollmentModality;
@@ -75,6 +76,17 @@ export interface CreateOfferingDto {
 }
 
 export type UpdateOfferingDto = Partial<Pick<CreateOfferingDto, "teacherId" | "examDate" | "maxCapacity">>;
+
+export interface BatchUpdateOfferingItemDto {
+  id: string;
+  teacherId?: string | null;
+  examDate?: string | null;
+  maxCapacity?: number | null;
+}
+
+export interface BatchUpdateOfferingsDto {
+  items: BatchUpdateOfferingItemDto[];
+}
 
 export interface OfferingsQuery {
   periodId?: string;

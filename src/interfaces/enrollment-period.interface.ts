@@ -24,6 +24,7 @@ export interface CreatePeriodDto {
   startsAt: string;
   endsAt: string;
   isActive?: boolean;
+  careerIds?: string[];
 }
 
 export type UpdatePeriodDto = Partial<Omit<CreatePeriodDto, "type">>;

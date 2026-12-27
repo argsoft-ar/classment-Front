@@ -11,6 +11,7 @@ export interface InstitutionValues {
   passingGrade: string;
   allowsPromotion: string;
   promotionGrade: string;
+  minAttendancePercent: string;
   validateFinalCorrelatives: string;
 }
 
@@ -32,12 +33,13 @@ function buildLiveSummary(v: InstitutionValues): string {
       ? `Hay promoción directa en cursadas a partir de nota ${v.promotionGrade || "—"}.`
       : "No hay promoción directa: todas las materias regularizadas requieren examen final.";
 
+  const minAttendance = v.minAttendancePercent !== "" ? v.minAttendancePercent : "80";
   const correlativesPart =
     v.validateFinalCorrelatives === "true"
       ? "Para rendir mesas de final se controlan las correlativas del plan."
       : "Para rendir mesas de final no se exigen correlativas previas.";
 
-  return `En ${name}${cuePart}, la nota mínima para aprobar o regularizar es ${passGrade}. ${promoPart} ${correlativesPart}`;
+  return `En ${name}${cuePart}, la nota mínima para aprobar o regularizar es ${passGrade} y la asistencia mínima requerida es ${minAttendance}%. ${promoPart} ${correlativesPart}`;
 }
 
 export function InstitutionSettingsView({
@@ -165,6 +167,29 @@ export function InstitutionSettingsView({
                 )}
               </div>
             )}
+
+            <div className={styles.field}>
+              <label className={styles.label} htmlFor="inst-min-attendance">
+                Asistencia mínima requerida (%) <span className={styles.required}>*</span>
+              </label>
+              <input
+                id="inst-min-attendance"
+                type="number"
+                min={0}
+                max={100}
+                step={1}
+                className={`${styles.input} ${errors.minAttendancePercent ? styles.inputError : ""}`.trim()}
+                value={values.minAttendancePercent}
+                onChange={(e) => onChange("minAttendancePercent", e.target.value)}
+                disabled={isSaving}
+              />
+              <span className={styles.helperText}>
+                Porcentaje entero entre 0 y 100 requerido para regularizar o promocionar cursadas.
+              </span>
+              {errors.minAttendancePercent && (
+                <span className={styles.errorText}>{errors.minAttendancePercent}</span>
+              )}
+            </div>
           </div>
 
           <div className={styles.checkboxList}>

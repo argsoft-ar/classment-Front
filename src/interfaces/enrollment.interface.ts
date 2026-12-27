@@ -17,6 +17,9 @@ export interface IEnrollment {
   status: EnrollmentStatus;
   /** Prisma Decimal serialized as string. */
   grade: string | null;
+  firstTermGrade: string | null;
+  secondTermGrade: string | null;
+  attendancePercent: number | null;
   result: EnrollmentResult | null;
   createdAt: string;
   updatedAt: string;
@@ -29,13 +32,14 @@ export interface IEnrollment {
       id: string;
       name: string;
       yearLevel: number;
+      isPromotable?: boolean;
       studyPlan?: IOfferingSubjectStudyPlan;
     };
     teacher: IOfferingTeacher | null;
   };
 }
 
-/** GET /offerings/:id/enrollments (Directivo / Docente) */
+/** GET /offerings/:id/enrollments (Directivo / Preceptor / Docente) */
 export interface IOfferingEnrollment {
   id: string;
   offeringId: string;
@@ -43,6 +47,9 @@ export interface IOfferingEnrollment {
   modality: EnrollmentModality;
   status: EnrollmentStatus;
   grade: string | null;
+  firstTermGrade: string | null;
+  secondTermGrade: string | null;
+  attendancePercent: number | null;
   result: EnrollmentResult | null;
   createdAt: string;
   updatedAt: string;
@@ -61,13 +68,20 @@ export interface CreateEnrollmentDto {
   modality: EnrollmentModality;
 }
 
+export type GradeSaveAction = "SAVE_DRAFT" | "CLOSE";
+
 /** PUT /offerings/:id/grades (Directivo / SuperAdmin / Docente) */
 export interface GradeEntryDto {
   enrollmentId: string;
-  result: EnrollmentResult;
-  grade: number | null;
+  result?: EnrollmentResult;
+  grade?: number | null;
+  firstTermGrade?: number | null;
+  secondTermGrade?: number | null;
+  attendancePercent?: number | null;
+  absent?: boolean;
 }
 
 export interface RecordOfferingGradesDto {
+  action?: GradeSaveAction;
   entries: GradeEntryDto[];
 }

@@ -250,6 +250,11 @@ export function useEnrollmentOffers() {
       reasons: validation.reasons,
       examDate: o.examDate ?? undefined,
       teacherName: teacherName(o),
+      approvalLabel: !isFinal
+        ? o.subject.isPromotable
+          ? "Promocionable"
+          : "Final obligatorio"
+        : undefined,
       enrolled: o.activeEnrollmentId !== null,
       isLoading: pendingId === o.id,
       onEnroll: () => void enroll(o),

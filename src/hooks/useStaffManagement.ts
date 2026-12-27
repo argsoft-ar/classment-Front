@@ -21,7 +21,10 @@ import {
   type UserStatusFilter,
 } from "../utils/user.utils";
 
-type StaffRole = typeof RoleLevel.DOCENTE | typeof RoleLevel.DIRECTIVO;
+type StaffRole =
+  | typeof RoleLevel.DOCENTE
+  | typeof RoleLevel.DIRECTIVO
+  | typeof RoleLevel.PRECEPTOR;
 
 type StaffFormValues = {
   dni: string;

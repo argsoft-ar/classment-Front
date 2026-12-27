@@ -1,6 +1,7 @@
 import { useAsyncData } from "./useAsyncData";
 import { useModalForm } from "./useModalForm";
 import { useNotify } from "./useNotify";
+import { careersService } from "../services/careers.service";
 import { enrollmentPeriodsService } from "../services/enrollment-periods.service";
 import { getErrorMessage } from "../utils/error.utils";
 import { dateTimeLocalFromNow, fromDateTimeLocal } from "../utils/date.utils";
@@ -15,6 +16,7 @@ type PeriodFormValues = {
   name: string;
   academicYear: string;
   callNumber: string;
+  careerScope: string;
   startsAt: string;
   endsAt: string;
   isActive: string;
@@ -24,11 +26,14 @@ export interface PeriodRow extends IEnrollmentPeriod {
   state: PeriodState;
 }
 
+const ALL_CAREERS = "ALL";
+
 const INITIAL_VALUES: PeriodFormValues = {
   type: "CURSADA",
   name: "",
   academicYear: String(new Date().getFullYear()),
   callNumber: "",
+  careerScope: ALL_CAREERS,
   startsAt: "",
   endsAt: "",
   isActive: "true",
@@ -55,16 +60,23 @@ function validatePeriod(values: PeriodFormValues): Record<string, string> {
   return errors;
 }
 
-async function loadPeriods(): Promise<PeriodRow[]> {
-  const periods = await enrollmentPeriodsService.getAll();
+async function loadPeriodsData() {
+  const [periods, careers] = await Promise.all([
+    enrollmentPeriodsService.getAll(),
+    careersService.getAll().catch(() => []),
+  ]);
   const now = Date.now();
-  return periods.map((p) => ({ ...p, state: getPeriodState(p, now) }));
+  return {
+    periods: periods.map((p) => ({ ...p, state: getPeriodState(p, now) })),
+    careers: careers.filter((c) => c.isActive),
+  };
 }
 
-export function usePeriodsManagement() {
+export function usePeriodsManagement(onPeriodCreated?: () => void) {
   const notify = useNotify();
-  const { data, isLoading, error, reload } = useAsyncData(loadPeriods);
+  const { data, isLoading, error, reload } = useAsyncData(loadPeriodsData);
   const modal = useModalForm<PeriodFormValues>(INITIAL_VALUES, validatePeriod);
+  const activeCareers = data?.careers ?? [];
 
   const fields: FormField[] = [
     { name: "type", label: "Tipo", type: "select", required: true, options: TYPE_OPTIONS },
@@ -90,6 +102,17 @@ export function usePeriodsManagement() {
           },
         ]
       : []),
+    {
+      name: "careerScope",
+      label: "Carreras a incluir",
+      type: "select",
+      options: [
+        { value: ALL_CAREERS, label: "Todas las carreras activas" },
+        ...activeCareers.map((c) => ({ value: c.id, label: c.name })),
+      ],
+      helperText:
+        "Se habilitarán automáticamente todas las materias activas de las carreras seleccionadas.",
+    },
     { name: "startsAt", label: "Apertura de inscripción", type: "datetime-local", required: true },
     { name: "endsAt", label: "Cierre de inscripción", type: "datetime-local", required: true },
     { name: "isActive", label: "Período activo", type: "checkbox" },
@@ -110,7 +133,11 @@ export function usePeriodsManagement() {
       const startsAt = fromDateTimeLocal(values.startsAt);
       const endsAt = fromDateTimeLocal(values.endsAt);
       if (!startsAt || !endsAt) return;
-      await enrollmentPeriodsService.create({
+      const selectedCareer =
+        values.careerScope && values.careerScope !== ALL_CAREERS
+          ? [values.careerScope]
+          : undefined;
+      const created = await enrollmentPeriodsService.create({
         type: values.type,
         name: values.name.trim(),
         academicYear: Number(values.academicYear),
@@ -118,9 +145,15 @@ export function usePeriodsManagement() {
         startsAt,
         endsAt,
         isActive: values.isActive === "true",
+        ...(selectedCareer ? { careerIds: selectedCareer } : {}),
       });
-      notify("Período creado", "success");
+      const offeringsCount = created._count?.offerings ?? 0;
+      notify(
+        `Período creado con ${offeringsCount} materias/mesas habilitadas`,
+        "success",
+      );
       reload();
+      onPeriodCreated?.();
     }),
   };
 
@@ -135,12 +168,16 @@ export function usePeriodsManagement() {
   };
 
   return {
-    periods: data ?? [],
+    periods: data?.periods ?? [],
     isLoading,
     error,
     reload,
     openCreate: () =>
-      modal.openCreate({ startsAt: dateTimeLocalFromNow(0), endsAt: dateTimeLocalFromNow(30, 23) }),
+      modal.openCreate({
+        careerScope: ALL_CAREERS,
+        startsAt: dateTimeLocalFromNow(0),
+        endsAt: dateTimeLocalFromNow(30, 23),
+      }),
     toggleActive: (period: PeriodRow) => void toggleActive(period),
     formModal,
   };

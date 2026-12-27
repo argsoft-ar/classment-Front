@@ -8,7 +8,7 @@ import { usersService } from "../services/users.service";
 import { enrollmentPeriodsService } from "../services/enrollment-periods.service";
 import { offeringsService } from "../services/offerings.service";
 import { ROUTES } from "../config/navigation.config";
-import { RoleLevel } from "../types/rbac.types";
+import { isAdminRole, RoleLevel } from "../types/rbac.types";
 import { formatDate } from "../utils/date.utils";
 import { formatPeriodTitle } from "../utils/labels.utils";
 import { getDisplayFirstName } from "../utils/user.utils";
@@ -80,6 +80,7 @@ export function useDirectorDashboard() {
 
   const pending = isLoading && !data ? "…" : "—";
   const firstName = getDisplayFirstName(profile, user?.email);
+  const canManageStaff = isAdminRole(user?.role);
 
   const stats: StatCardConfig[] = [
     {
@@ -101,7 +102,7 @@ export function useDirectorDashboard() {
       title: "Docentes",
       value: data?.teachers ?? pending,
       description: data ? `${data.activeTeachers} activos` : undefined,
-      onClick: () => navigate(ROUTES.director.teachers),
+      ...(canManageStaff ? { onClick: () => navigate(ROUTES.director.teachers) } : {}),
     },
     {
       id: "periods",
@@ -133,7 +134,7 @@ export function useDirectorDashboard() {
       });
     }
 
-    if (data.invitedTeachers > 0) {
+    if (data.invitedTeachers > 0 && canManageStaff) {
       items.push({
         id: "invited-teachers",
         tone: "warning",
@@ -175,7 +176,7 @@ export function useDirectorDashboard() {
     }
 
     return items;
-  }, [data, navigate]);
+  }, [canManageStaff, data, navigate]);
 
   const showOnboarding = Boolean(data && (data.careers === 0 || data.students === 0));
 
