@@ -13,9 +13,9 @@ import { EnrollmentReceiptDocument } from "../../components/PrintDocuments/Enrol
 import { useMyEnrollments } from "../../hooks/useMyEnrollments";
 import { formatDateTime } from "../../utils/date.utils";
 import {
-  ENROLLMENT_RESULT_LABELS,
   MODALITY_LABELS,
   PERIOD_TYPE_LABELS,
+  formatEnrollmentResultLabel,
   formatGrade,
 } from "../../utils/labels.utils";
 import type { IEnrollment } from "../../interfaces/enrollment.interface";
@@ -70,21 +70,40 @@ export function MyEnrollmentsPage() {
     {
       key: "evaluation",
       header: "Nota / Resultado",
-      nowrap: true,
-      render: (e) =>
-        e.result ? (
-          <StatusBadge
-            status={e.result}
-            label={
-              e.grade !== null
-                ? `${ENROLLMENT_RESULT_LABELS[e.result]} · Nota ${formatGrade(e.grade)}`
-                : ENROLLMENT_RESULT_LABELS[e.result]
-            }
-            size="sm"
-          />
-        ) : (
-          "Pendiente"
-        ),
+      render: (e) => {
+        const isCursada = e.offering.period.type === "CURSADA";
+        const partialParts: string[] = [];
+        if (isCursada) {
+          if (e.firstTermGrade !== null) {
+            partialParts.push(`1°C: ${formatGrade(e.firstTermGrade)}`);
+          }
+          if (e.secondTermGrade !== null) {
+            partialParts.push(`2°C: ${formatGrade(e.secondTermGrade)}`);
+          }
+          if (e.attendancePercent !== null) {
+            partialParts.push(`Asist.: ${e.attendancePercent}%`);
+          }
+        }
+        const partialSummary = partialParts.length > 0 ? partialParts.join(" · ") : undefined;
+
+        if (e.result) {
+          const resultLabel = formatEnrollmentResultLabel(e.result, e.offering.period.type);
+          const badgeLabel =
+            e.grade !== null ? `${resultLabel} · Nota ${formatGrade(e.grade)}` : resultLabel;
+          return (
+            <Stack gap="xs">
+              <StatusBadge status={e.result} label={badgeLabel} size="sm" />
+              {partialSummary && <CellStack secondary={partialSummary} />}
+            </Stack>
+          );
+        }
+
+        if (partialSummary) {
+          return <CellStack primary="En curso" secondary={partialSummary} />;
+        }
+
+        return "Pendiente";
+      },
     },
     {
       key: "actions",

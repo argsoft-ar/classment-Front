@@ -1,7 +1,7 @@
 import styles from "./CellStack.module.css";
 
 export interface CellStackProps {
-  primary: string;
+  primary?: string;
   secondary?: string;
 }
 
@@ -9,7 +9,7 @@ export interface CellStackProps {
 export function CellStack({ primary, secondary }: CellStackProps) {
   return (
     <div className={styles.stack}>
-      <span className={styles.primary}>{primary}</span>
+      {primary && <span className={styles.primary}>{primary}</span>}
       {secondary && <span className={styles.secondary}>{secondary}</span>}
     </div>
   );

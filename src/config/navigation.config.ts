@@ -9,6 +9,7 @@ import {
   ReceiptText,
   ShieldCheck,
   UserCheck,
+  UserCog,
   Users,
 } from "lucide-react";
 import { RoleLevel, isValidRole } from "../types/rbac.types";
@@ -28,6 +29,7 @@ export const ROUTES = {
     studentHistory: (studentId: string) =>
       `/director/alumnos/${encodeURIComponent(studentId)}/historial`,
     teachers: "/director/docentes",
+    preceptors: "/director/preceptores",
     directors: "/director/directivos",
     periods: "/director/periodos",
     offeringGrades: (offeringId: string) =>
@@ -81,6 +83,40 @@ const DIRECTOR_ITEMS: NavItem[] = [
     icon: UserCheck,
     section: "Personas",
   },
+  {
+    label: "Preceptores",
+    to: ROUTES.director.preceptors,
+    icon: UserCog,
+    section: "Personas",
+  },
+];
+
+const PRECEPTOR_ITEMS: NavItem[] = [
+  {
+    label: "Inicio",
+    to: ROUTES.director.dashboard,
+    icon: LayoutDashboard,
+    end: true,
+    section: "Gestión académica",
+  },
+  {
+    label: "Carreras",
+    to: ROUTES.director.careers,
+    icon: BookOpen,
+    section: "Gestión académica",
+  },
+  {
+    label: "Inscripciones y mesas",
+    to: ROUTES.director.periods,
+    icon: CalendarRange,
+    section: "Gestión académica",
+  },
+  {
+    label: "Alumnos",
+    to: ROUTES.director.students,
+    icon: Users,
+    section: "Personas",
+  },
 ];
 
 export const NAV_ITEMS: Record<RoleLevel, NavItem[]> = {
@@ -100,6 +136,7 @@ export const NAV_ITEMS: Record<RoleLevel, NavItem[]> = {
     },
   ],
   [RoleLevel.DIRECTIVO]: DIRECTOR_ITEMS,
+  [RoleLevel.PRECEPTOR]: PRECEPTOR_ITEMS,
   [RoleLevel.DOCENTE]: [
     {
       label: "Mis materias y mesas",
@@ -124,6 +161,7 @@ export const NAV_ITEMS: Record<RoleLevel, NavItem[]> = {
 const HOME_BY_ROLE: Record<RoleLevel, string> = {
   [RoleLevel.SUPER_ADMIN]: ROUTES.director.dashboard,
   [RoleLevel.DIRECTIVO]: ROUTES.director.dashboard,
+  [RoleLevel.PRECEPTOR]: ROUTES.director.dashboard,
   [RoleLevel.DOCENTE]: ROUTES.teacher.offerings,
   [RoleLevel.ALUMNO]: ROUTES.student.progress,
 };

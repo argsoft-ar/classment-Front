@@ -8,6 +8,7 @@ export interface IInstitutionConfig {
   allowsPromotion: boolean;
   passingGrade: number;
   promotionGrade: number | null;
+  minAttendancePercent: number;
   validateFinalCorrelatives: boolean;
   createdAt: string;
   updatedAt: string;
@@ -23,6 +24,7 @@ export type UpdateInstitutionDto = Partial<
     | "allowsPromotion"
     | "passingGrade"
     | "promotionGrade"
+    | "minAttendancePercent"
     | "validateFinalCorrelatives"
   >
 >;

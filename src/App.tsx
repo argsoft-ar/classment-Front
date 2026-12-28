@@ -4,7 +4,7 @@ import { AuthGuard } from "./auth/authGuard";
 import { Layout } from "./components/Layout/Layout";
 import { LoadingState } from "./components/LoadingState/LoadingState";
 import { useAuth } from "./hooks/useAuth";
-import { ADMIN_ROLES, ALL_ROLES, RoleLevel } from "./types/rbac.types";
+import { ADMIN_ROLES, ALL_ROLES, RoleLevel, STAFF_ROLES } from "./types/rbac.types";
 import { ROUTES, getHomePath } from "./config/navigation.config";
 
 function lazyPage<K extends string>(
@@ -37,6 +37,10 @@ const StudentHistoryPage = lazyPage(
   "StudentHistoryPage",
 );
 const TeachersPage = lazyPage(() => import("./pages/director/TeachersPage"), "TeachersPage");
+const PreceptorsPage = lazyPage(
+  () => import("./pages/director/PreceptorsPage"),
+  "PreceptorsPage",
+);
 const DirectorsPage = lazyPage(() => import("./pages/director/DirectorsPage"), "DirectorsPage");
 const PeriodsPage = lazyPage(() => import("./pages/director/PeriodsPage"), "PeriodsPage");
 const InstitutionPage = lazyPage(
@@ -95,16 +99,20 @@ export default function App() {
           }
         />
 
-          <Route element={<ProtectedShell allowedRoles={ADMIN_ROLES} />}>
+          <Route element={<ProtectedShell allowedRoles={STAFF_ROLES} />}>
             <Route path={ROUTES.director.dashboard} element={<DirectorDashboardPage />} />
             <Route path={ROUTES.director.careers} element={<CareersPage />} />
             <Route path="/director/carreras/:careerId/materias" element={<CareerSubjectsPage />} />
             <Route path={ROUTES.director.students} element={<StudentsPage />} />
             <Route path={ROUTES.director.studentImport} element={<StudentImportPage />} />
             <Route path="/director/alumnos/:studentId/historial" element={<StudentHistoryPage />} />
-            <Route path={ROUTES.director.teachers} element={<TeachersPage />} />
             <Route path={ROUTES.director.periods} element={<PeriodsPage />} />
             <Route path="/director/ofertas/:offeringId" element={<OfferingGradesPage />} />
+          </Route>
+
+          <Route element={<ProtectedShell allowedRoles={ADMIN_ROLES} />}>
+            <Route path={ROUTES.director.teachers} element={<TeachersPage />} />
+            <Route path={ROUTES.director.preceptors} element={<PreceptorsPage />} />
           </Route>
 
           <Route element={<ProtectedShell allowedRoles={[RoleLevel.SUPER_ADMIN]} />}>

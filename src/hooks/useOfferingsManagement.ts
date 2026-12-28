@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useAsyncData } from "./useAsyncData";
 import { useModalForm } from "./useModalForm";
 import { useNotify } from "./useNotify";
+import { useUnsavedChangesWarning } from "./useUnsavedChangesWarning";
 import type { ConfirmRequest } from "./useConfirm";
 import { offeringsService } from "../services/offerings.service";
 import { careersService } from "../services/careers.service";
@@ -89,15 +90,34 @@ export function useOfferingsManagement(
   const [periodFilter, setPeriodFilter] = useState<string>(
     options.initialPeriodFilter ?? ALL_PERIODS,
   );
+  const [careerFilter, setCareerFilter] = useState<string>("ALL");
   const [yearFilter, setYearFilter] = useState<string>("ALL");
   const [teacherFilter, setTeacherFilter] = useState<TeacherFilter>(
     options.initialUnassignedOnly ? "UNASSIGNED" : "ALL",
   );
+  const [draftExamDates, setDraftExamDates] = useState<Record<string, string>>({});
+  const [isSavingDates, setIsSavingDates] = useState(false);
   const [editingOffering, setEditingOffering] = useState<IOffering | null>(null);
   const modal = useModalForm<OfferingFormValues>(INITIAL_VALUES, validateOffering);
 
+  const dirtyDateCount = Object.keys(draftExamDates).length;
+  useUnsavedChangesWarning(dirtyDateCount > 0);
+
   const careers = useMemo(() => data?.careers ?? [], [data]);
   const teachers = useMemo(() => data?.teachers ?? [], [data]);
+
+  const getCareerForOffering = useCallback(
+    (offering: IOffering): { id: string; name: string } | null => {
+      if (offering.subject.studyPlan?.career) {
+        return offering.subject.studyPlan.career;
+      }
+      const found = careers.find((c) =>
+        c.studyPlans.some((sp) => sp.id === offering.subject.studyPlanId),
+      );
+      return found ? { id: found.id, name: found.name } : null;
+    },
+    [careers],
+  );
   const selectedPeriod = periods.find((p) => p.id === modal.values.periodId);
   const isFinalPeriod = selectedPeriod?.type === "FINAL";
 
@@ -287,10 +307,35 @@ export function useOfferingsManagement(
   const byPeriod = (data?.offerings ?? []).filter(
     (o) => periodFilter === ALL_PERIODS || o.periodId === periodFilter,
   );
-  const unassignedCount = byPeriod.filter((o) => o.teacherId === null).length;
-  const years = [...new Set(byPeriod.map((o) => o.subject.yearLevel))].sort((a, b) => a - b);
+  const byCareer = byPeriod.filter((o) => {
+    if (careerFilter === "ALL") return true;
+    return getCareerForOffering(o)?.id === careerFilter;
+  });
+  const unassignedCount = byCareer.filter((o) => o.teacherId === null).length;
+  const years = [...new Set(byCareer.map((o) => o.subject.yearLevel))].sort((a, b) => a - b);
 
   const filterGroups: FilterBarGroup[] = [
+    ...(careers.length > 1 && byPeriod.length > 0
+      ? [
+          {
+            id: "career",
+            label: "Carrera",
+            value: careerFilter,
+            onChange: (value: string) => {
+              setCareerFilter(value);
+              setYearFilter("ALL");
+            },
+            options: [
+              { value: "ALL", label: "Todas", count: byPeriod.length },
+              ...careers.map((c) => ({
+                value: c.id,
+                label: c.name,
+                count: byPeriod.filter((o) => getCareerForOffering(o)?.id === c.id).length,
+              })),
+            ],
+          },
+        ]
+      : []),
     ...(years.length > 1
       ? [
           {
@@ -299,17 +344,17 @@ export function useOfferingsManagement(
             value: yearFilter,
             onChange: setYearFilter,
             options: [
-              { value: "ALL", label: "Todos", count: byPeriod.length },
+              { value: "ALL", label: "Todos", count: byCareer.length },
               ...years.map((y) => ({
                 value: String(y),
                 label: yearLabel(y),
-                count: byPeriod.filter((o) => o.subject.yearLevel === y).length,
+                count: byCareer.filter((o) => o.subject.yearLevel === y).length,
               })),
             ],
           },
         ]
       : []),
-    ...(byPeriod.length > 0
+    ...(byCareer.length > 0
       ? [
           {
             id: "teacher-assigned",
@@ -318,7 +363,7 @@ export function useOfferingsManagement(
             onChange: (value: string) =>
               setTeacherFilter(value === "UNASSIGNED" ? "UNASSIGNED" : "ALL"),
             options: [
-              { value: "ALL", label: "Todas", count: byPeriod.length },
+              { value: "ALL", label: "Todas", count: byCareer.length },
               { value: "UNASSIGNED", label: "Sin docente", count: unassignedCount },
             ],
           },
@@ -326,15 +371,74 @@ export function useOfferingsManagement(
       : []),
   ];
 
-  const offerings = byPeriod.filter((o) => {
-    const matchesYear = yearFilter === "ALL" || String(o.subject.yearLevel) === yearFilter;
-    const matchesTeacher = teacherFilter === "ALL" || o.teacherId === null;
-    return matchesYear && matchesTeacher;
-  });
+  const offerings = byCareer
+    .filter((o) => {
+      const matchesYear = yearFilter === "ALL" || String(o.subject.yearLevel) === yearFilter;
+      const matchesTeacher = teacherFilter === "ALL" || o.teacherId === null;
+      return matchesYear && matchesTeacher;
+    })
+    .sort((a, b) => {
+      const careerA = getCareerForOffering(a)?.name ?? "";
+      const careerB = getCareerForOffering(b)?.name ?? "";
+      const careerCmp = careerA.localeCompare(careerB, "es");
+      if (careerCmp !== 0) return careerCmp;
+      const yearCmp = a.subject.yearLevel - b.subject.yearLevel;
+      if (yearCmp !== 0) return yearCmp;
+      return a.subject.name.localeCompare(b.subject.name, "es");
+    });
 
   const handlePeriodFilterChange = (value: string) => {
     setPeriodFilter(value);
     setYearFilter("ALL");
+  };
+
+  const getDraftExamDate = (offering: IOffering): string =>
+    offering.id in draftExamDates
+      ? draftExamDates[offering.id]
+      : toDateTimeLocal(offering.examDate);
+
+  const isDateDirty = (offeringId: string): boolean => offeringId in draftExamDates;
+
+  const onExamDateChange = (offering: IOffering, value: string) => {
+    const saved = toDateTimeLocal(offering.examDate);
+    setDraftExamDates((prev) => {
+      const next = { ...prev };
+      if (value === saved) {
+        delete next[offering.id];
+      } else {
+        next[offering.id] = value;
+      }
+      return next;
+    });
+  };
+
+  const discardExamDates = () => setDraftExamDates({});
+
+  const saveExamDates = async () => {
+    const entries = Object.entries(draftExamDates);
+    if (entries.length === 0) return;
+    setIsSavingDates(true);
+    try {
+      await offeringsService.batchUpdate({
+        items: entries.map(([id, value]) => ({
+          id,
+          examDate: value ? fromDateTimeLocal(value) : null,
+        })),
+      });
+      setDraftExamDates({});
+      notify(
+        `Se guardaron ${entries.length} ${
+          entries.length === 1 ? "fecha de examen" : "fechas de examen"
+        }`,
+        "success",
+      );
+      reload();
+      onPeriodsChanged();
+    } catch (err) {
+      notify(getErrorMessage(err, "No se pudieron guardar las fechas."), "error", 6000);
+    } finally {
+      setIsSavingDates(false);
+    }
   };
 
   const selectedFilterPeriod = periods.find((p) => p.id === periodFilter) ?? null;
@@ -343,6 +447,7 @@ export function useOfferingsManagement(
     offerings,
     isLoading,
     error,
+    reload,
     yearFilterGroups: filterGroups,
     selectedFilterPeriod,
     filter: {
@@ -354,6 +459,13 @@ export function useOfferingsManagement(
       onChange: handlePeriodFilterChange,
     },
     setPeriodFilter: handlePeriodFilterChange,
+    dirtyDateCount,
+    isSavingDates,
+    getDraftExamDate,
+    isDateDirty,
+    onExamDateChange,
+    saveExamDates,
+    discardExamDates,
     openCreate,
     openEdit,
     remove,

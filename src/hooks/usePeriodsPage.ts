@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { usePeriodsManagement, type PeriodRow } from "./usePeriodsManagement";
 import { useOfferingsManagement } from "./useOfferingsManagement";
@@ -14,11 +14,18 @@ export function usePeriodsPage() {
     searchParams.get("tab") === "offerings" ? "offerings" : "periods",
   );
   const confirm = useConfirm();
-  const periods = usePeriodsManagement();
+  const reloadOfferingsRef = useRef<(() => void) | null>(null);
+  const handlePeriodCreated = useCallback(() => {
+    reloadOfferingsRef.current?.();
+  }, []);
+  const periods = usePeriodsManagement(handlePeriodCreated);
   const offerings = useOfferingsManagement(periods.periods, periods.reload, confirm.request, {
     initialPeriodFilter: searchParams.get("periodo") ?? "",
     initialUnassignedOnly: searchParams.get("sinDocente") === "1",
   });
+  useEffect(() => {
+    reloadOfferingsRef.current = offerings.reload;
+  }, [offerings.reload]);
 
   const tabs: TabItem[] = [
     { id: "periods", label: "Períodos", count: periods.periods.length },

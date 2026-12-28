@@ -29,6 +29,26 @@ export function CareerSubjectsPage() {
   const subjectColumns: TableColumn<ISubjectSummary>[] = [
     { key: "name", header: "Materia" },
     {
+      key: "approval",
+      header: "Aprobación",
+      nowrap: true,
+      render: (s) => (
+        <StatusBadge
+          status={s.isPromotable ? "APROBADA" : "SIN_CURSAR"}
+          label={s.isPromotable ? "Promocionable" : "Final obligatorio"}
+          size="sm"
+        />
+      ),
+    },
+    {
+      key: "defaultTeacher",
+      header: "Docente titular",
+      render: (s) =>
+        s.defaultTeacher
+          ? `${s.defaultTeacher.lastName}, ${s.defaultTeacher.firstName}`
+          : "Sin asignar",
+    },
+    {
       key: "correlatives",
       header: "Correlatividades",
       render: (s) => <CorrelativeSummary correlatives={s.correlatives} />,
@@ -42,7 +62,16 @@ export function CareerSubjectsPage() {
           align="end"
           actions={[
             { label: "Correlatividades", size: "sm", onClick: () => editor.open(s) },
-            { label: "Editar", size: "sm", variant: "secondary", onClick: () => page.openEdit(s) },
+            ...(page.canEditSubjects
+              ? [
+                  {
+                    label: "Editar",
+                    size: "sm" as const,
+                    variant: "secondary" as const,
+                    onClick: () => page.openEdit(s),
+                  },
+                ]
+              : []),
           ]}
         />
       ),
@@ -57,22 +86,26 @@ export function CareerSubjectsPage() {
       header: "Estado requerido",
       render: (r) => <StatusBadge status={r.requiredStatus} size="sm" />,
     },
-    {
-      key: "actions",
-      header: "",
-      align: "right",
-      render: (r) => (
-        <Button
-          label="Eliminar"
-          size="sm"
-          variant="danger"
-          isLoading={editor.deletingId === r.id}
-          loadingLabel="Eliminando..."
-          ariaLabel={`Eliminar correlatividad con ${r.requiredSubject.name}`}
-          onClick={() => editor.remove(r)}
-        />
-      ),
-    },
+    ...(page.canEditCorrelatives
+      ? [
+          {
+            key: "actions",
+            header: "",
+            align: "right" as const,
+            render: (r: CorrelativeRow) => (
+              <Button
+                label="Eliminar"
+                size="sm"
+                variant="danger"
+                isLoading={editor.deletingId === r.id}
+                loadingLabel="Eliminando..."
+                ariaLabel={`Eliminar correlatividad con ${r.requiredSubject.name}`}
+                onClick={() => editor.remove(r)}
+              />
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -87,7 +120,11 @@ export function CareerSubjectsPage() {
       <Header
         title={page.careerName || "Materias"}
         subtitle={page.planLabel}
-        actions={<Button label="Nueva materia" onClick={page.openCreate} disabled={page.isLoading} />}
+        actions={
+          page.canEditSubjects ? (
+            <Button label="Nueva materia" onClick={page.openCreate} disabled={page.isLoading} />
+          ) : undefined
+        }
       />
       {page.error && <Callout variant="danger" message={page.error} />}
 
@@ -110,14 +147,16 @@ export function CareerSubjectsPage() {
         </Tabs>
       )}
 
-      <FormModal {...page.formModal} />
+      {page.canEditSubjects && <FormModal {...page.formModal} />}
 
       <Modal isOpen={editor.isOpen} title={editor.title} onClose={editor.close} size="lg">
         <Stack gap="lg">
-          <Callout
-            variant="info"
-            message="El sistema controla automáticamente que no existan ciclos ni correlativas duplicadas."
-          />
+          {page.canEditCorrelatives && (
+            <Callout
+              variant="info"
+              message="El sistema controla automáticamente que no existan ciclos ni correlativas duplicadas."
+            />
+          )}
           <PageSection title="Requisitos de esta materia">
             {editor.error && <Callout variant="danger" message={editor.error} />}
             <Table
@@ -132,9 +171,11 @@ export function CareerSubjectsPage() {
           <PageSection title="Es requerida por">
             <TagList items={editor.requiredBy} emptyLabel="Ninguna materia la requiere." />
           </PageSection>
-          <PageSection title="Agregar nueva regla" variant="surface">
-            <CorrelativeSentenceForm {...editor.sentenceForm} />
-          </PageSection>
+          {page.canEditCorrelatives && (
+            <PageSection title="Agregar nueva regla" variant="surface">
+              <CorrelativeSentenceForm {...editor.sentenceForm} />
+            </PageSection>
+          )}
         </Stack>
       </Modal>
     </Stack>

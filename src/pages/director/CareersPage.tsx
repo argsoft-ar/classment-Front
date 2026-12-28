@@ -6,11 +6,15 @@ import { ButtonGroup } from "../../components/ButtonGroup/ButtonGroup";
 import { Button } from "../../components/Button/Button";
 import { Callout } from "../../components/Callout/Callout";
 import { FormModal } from "../../components/FormModal/FormModal";
+import { useAuth } from "../../hooks/useAuth";
 import { useCareersManagement } from "../../hooks/useCareersManagement";
+import { hasPermission } from "../../types/rbac.types";
 import { ROUTES } from "../../config/navigation.config";
 import type { ICareer } from "../../interfaces/career.interface";
 
 export function CareersPage() {
+  const { user } = useAuth();
+  const canEdit = hasPermission(user?.role, "careers:write");
   const { careers, isLoading, error, openCreate, openEdit, goToSubjects, formModal } =
     useCareersManagement();
 
@@ -28,7 +32,16 @@ export function CareersPage() {
           nowrap
           actions={[
             { label: "Materias y correlatividades", size: "sm", onClick: () => goToSubjects(c) },
-            { label: "Editar", size: "sm", variant: "secondary", onClick: () => openEdit(c) },
+            ...(canEdit
+              ? [
+                  {
+                    label: "Editar",
+                    size: "sm" as const,
+                    variant: "secondary" as const,
+                    onClick: () => openEdit(c),
+                  },
+                ]
+              : []),
           ]}
         />
       ),
@@ -41,7 +54,7 @@ export function CareersPage() {
       <Header
         title="Carreras"
         subtitle="Carreras terciarias con su plan de estudios vigente"
-        actions={<Button label="Nueva carrera" onClick={openCreate} />}
+        actions={canEdit ? <Button label="Nueva carrera" onClick={openCreate} /> : undefined}
       />
       {error && <Callout variant="danger" message={error} />}
       <Table
@@ -52,7 +65,7 @@ export function CareersPage() {
         caption="Listado de carreras"
         emptyMessage="Todavía no hay carreras cargadas."
       />
-      <FormModal {...formModal} />
+      {canEdit && <FormModal {...formModal} />}
     </Stack>
   );
 }

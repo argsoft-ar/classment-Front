@@ -24,24 +24,59 @@ export function OfferingGradesPage() {
   const navigate = useNavigate();
   const acta = useOfferingGrades(offeringId);
 
-  const saveActions = [
-    {
-      label: "Descartar",
-      variant: "secondary" as const,
-      onClick: acta.discard,
-      disabled: acta.changedCount === 0 || acta.isSaving,
-    },
-    {
-      label:
-        acta.changedCount > 0
-          ? `Guardar calificaciones (${acta.changedCount})`
-          : "Guardar calificaciones",
-      onClick: acta.requestSave,
-      disabled: acta.changedCount === 0,
-      isLoading: acta.isSaving,
-      loadingLabel: "Guardando...",
-    },
-  ];
+  const isBusy = acta.isSaving || acta.isSavingDraft;
+
+  const saveActions = acta.canEditGrades
+    ? acta.periodType === "CURSADA"
+      ? [
+          {
+            label: "Descartar",
+            variant: "secondary" as const,
+            onClick: acta.discard,
+            disabled: acta.changedCount === 0 || isBusy,
+          },
+          {
+            label:
+              acta.draftableCount > 0
+                ? `Guardar parciales (${acta.draftableCount})`
+                : "Guardar parciales",
+            variant: "secondary" as const,
+            onClick: acta.requestSaveDraft,
+            disabled: acta.draftableCount === 0 || acta.isSaving,
+            isLoading: acta.isSavingDraft,
+            loadingLabel: "Guardando...",
+          },
+          {
+            label:
+              acta.changedCount > 0
+                ? `Cerrar acta (${acta.changedCount})`
+                : "Cerrar acta",
+            variant: "primary" as const,
+            onClick: acta.requestSave,
+            disabled: acta.changedCount === 0 || acta.isSavingDraft,
+            isLoading: acta.isSaving,
+            loadingLabel: "Cerrando...",
+          },
+        ]
+      : [
+          {
+            label: "Descartar",
+            variant: "secondary" as const,
+            onClick: acta.discard,
+            disabled: acta.changedCount === 0 || isBusy,
+          },
+          {
+            label:
+              acta.changedCount > 0
+                ? `Guardar calificaciones (${acta.changedCount})`
+                : "Guardar calificaciones",
+            onClick: acta.requestSave,
+            disabled: acta.changedCount === 0,
+            isLoading: acta.isSaving,
+            loadingLabel: "Guardando...",
+          },
+        ]
+    : [];
 
   return (
     <Stack gap="lg">
@@ -100,8 +135,18 @@ export function OfferingGradesPage() {
           <PageSection
             variant="surface"
             title="Planilla de calificaciones"
-            description="Escribí la nota (1–10) o tocá Ausente; podés ajustar la condición manualmente cuando lo necesites."
-            actions={<ButtonGroup align="end" nowrap actions={saveActions} />}
+            description={
+              !acta.canEditGrades
+                ? "Vista de solo lectura. Podés revisar los valores guardados e imprimir el acta."
+                : acta.periodType === "CURSADA"
+                  ? "Cargá 1° cuatrimestre, 2° cuatrimestre y asistencia %, o tocá Ausente."
+                  : "Escribí la nota (1–10) o tocá Ausente; podés ajustar la condición manualmente cuando lo necesites."
+            }
+            actions={
+              saveActions.length > 0 ? (
+                <ButtonGroup align="end" nowrap actions={saveActions} />
+              ) : undefined
+            }
           >
             <Stack gap="md">
               {acta.hasAnyEnrollments && (
@@ -117,12 +162,17 @@ export function OfferingGradesPage() {
               )}
 
               <GradeSheet
+                periodType={acta.periodType}
+                canEditGrades={acta.canEditGrades}
                 rows={acta.rows}
                 resultOptions={acta.resultOptions}
                 onResultChange={acta.onResultChange}
                 onGradeChange={acta.onGradeChange}
+                onFirstTermChange={acta.onFirstTermChange}
+                onSecondTermChange={acta.onSecondTermChange}
+                onAttendanceChange={acta.onAttendanceChange}
                 onMarkAbsent={acta.onMarkAbsent}
-                disabled={acta.isSaving}
+                disabled={isBusy}
                 emptyTitle={
                   acta.hasAnyEnrollments
                     ? "Sin alumnos en el filtro o búsqueda actual"
@@ -137,13 +187,15 @@ export function OfferingGradesPage() {
             </Stack>
           </PageSection>
 
-          <StickyActionBar
-            visible={acta.changedCount > 0}
-            message={`${acta.changedCount} ${
-              acta.changedCount === 1 ? "calificación modificada" : "calificaciones modificadas"
-            } sin guardar`}
-            actions={saveActions}
-          />
+          {acta.canEditGrades && (
+            <StickyActionBar
+              visible={acta.changedCount > 0}
+              message={`${acta.changedCount} ${
+                acta.changedCount === 1 ? "calificación modificada" : "calificaciones modificadas"
+              } sin guardar`}
+              actions={saveActions}
+            />
+          )}
         </Stack>
       )}
 

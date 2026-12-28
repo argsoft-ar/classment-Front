@@ -65,11 +65,23 @@ export function formatPeriodTitle(period: { name: string; callNumber: number | n
   return period.name;
 }
 
-/** Normalizes serialized Prisma Decimal grades (e.g. "8.00") to integer display string ("8"). */
+export function formatEnrollmentResultLabel(
+  result: EnrollmentResult,
+  periodType: PeriodType,
+): string {
+  if (periodType === "CURSADA") {
+    if (result === "APROBADA") return "Promocionada";
+    if (result === "DESAPROBADA") return "Recursa";
+  }
+  return ENROLLMENT_RESULT_LABELS[result];
+}
+
+/** Normalizes serialized Prisma Decimal grades: integers as "8", decimals with 2 digits ("7.50"). */
 export function formatGrade(grade: string | number | null | undefined): string {
   if (grade === null || grade === undefined || grade === "") return "—";
   const parsed = Number(grade);
-  return Number.isFinite(parsed) ? String(Math.round(parsed)) : "—";
+  if (!Number.isFinite(parsed)) return "—";
+  return Number.isInteger(parsed) ? String(parsed) : parsed.toFixed(2);
 }
 
 export function formatOfferingEnrollmentCount(offering: {

@@ -14,6 +14,7 @@ type InstitutionFormValues = {
   allowsPromotion: string;
   passingGrade: string;
   promotionGrade: string;
+  minAttendancePercent: string;
   validateFinalCorrelatives: string;
 };
 
@@ -24,6 +25,7 @@ const EMPTY_VALUES: InstitutionFormValues = {
   allowsPromotion: "false",
   passingGrade: "4",
   promotionGrade: "",
+  minAttendancePercent: "80",
   validateFinalCorrelatives: "true",
 };
 
@@ -35,11 +37,13 @@ function toFormValues(config: IInstitutionConfig): InstitutionFormValues {
     allowsPromotion: String(config.allowsPromotion),
     passingGrade: String(config.passingGrade),
     promotionGrade: config.promotionGrade === null ? "" : String(config.promotionGrade),
+    minAttendancePercent: String(config.minAttendancePercent ?? 80),
     validateFinalCorrelatives: String(config.validateFinalCorrelatives),
   };
 }
 
 const isGrade = (value: number) => Number.isInteger(value) && value >= 1 && value <= 10;
+const isPercent = (value: number) => Number.isInteger(value) && value >= 0 && value <= 100;
 
 function validateInstitution(values: InstitutionFormValues): Record<string, string> {
   const errors: Record<string, string> = {};
@@ -47,6 +51,9 @@ function validateInstitution(values: InstitutionFormValues): Record<string, stri
   if (!values.cue.trim()) errors.cue = "Ingresá el CUE";
   if (!values.address.trim()) errors.address = "Ingresá la dirección";
   if (!isGrade(Number(values.passingGrade))) errors.passingGrade = "Debe ser un número entero entre 1 y 10";
+  if (values.minAttendancePercent.trim() === "" || !isPercent(Number(values.minAttendancePercent))) {
+    errors.minAttendancePercent = "Debe ser un número entero entre 0 y 100";
+  }
   if (values.allowsPromotion === "true") {
     const promo = Number(values.promotionGrade);
     if (!values.promotionGrade) {
@@ -92,6 +99,7 @@ export function useInstitutionSettings() {
         allowsPromotion: allowsPromo,
         passingGrade: Number(values.passingGrade),
         promotionGrade: allowsPromo && values.promotionGrade ? Number(values.promotionGrade) : null,
+        minAttendancePercent: Number(values.minAttendancePercent),
         validateFinalCorrelatives: values.validateFinalCorrelatives === "true",
       });
       setData(updated);
